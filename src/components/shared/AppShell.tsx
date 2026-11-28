@@ -1,22 +1,7 @@
 import React, { useState } from 'react';
-import {
-  Menu,
-  X,
-  Search,
-  Bell,
-  ChevronDown,
-  ArrowLeft,
-  ShoppingBag,
-  ChefHat,
-  Bike,
-  Shield,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Sparkles,
-  MapPin,
-} from 'lucide-react';
-import { useKhabar, PortalMode } from '../../context/KhabarContext';
+import { Globe, LogOut, Menu, Store, X } from 'lucide-react';
+import { useKhabar } from '../../context/KhabarContext';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export interface NavItemConfig {
   id: string;
@@ -39,7 +24,6 @@ interface AppShellProps {
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
-  portal,
   portalBadge,
   portalTitle,
   navItems,
@@ -49,321 +33,243 @@ export const AppShell: React.FC<AppShellProps> = ({
   mobileBottomNavItems,
   children,
 }) => {
-  const {
-    portalMode,
-    setPortalMode,
-    navigateTo,
-    showToast,
-    notifications,
-    setIsNotificationDrawerOpen,
-    unreadNotificationsCount,
-    selectedLocation,
-  } = useKhabar();
+  const { setPortalMode, language, toggleLanguage, authenticatedUser, logoutUser } = useKhabar();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileDrawerRef = useDialogA11y<HTMLDivElement>(mobileMenuOpen, () => setMobileMenuOpen(false));
 
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
-  const [isPortalMenuOpen, setIsPortalMenuOpen] = useState(false);
-
-  const portals: { mode: PortalMode; label: string; icon: React.ReactNode; badge: string }[] = [
-    { mode: 'customer', label: 'Customer App', icon: <ShoppingBag className="w-4 h-4 text-brand-600" />, badge: 'Live Order' },
-    { mode: 'admin', label: 'Admin Panel', icon: <Shield className="w-4 h-4 text-purple-600" />, badge: 'Control Hub' },
-    { mode: 'partner', label: 'Restaurant Partner', icon: <ChefHat className="w-4 h-4 text-amber-600" />, badge: 'Kitchen POS' },
-    { mode: 'rider', label: 'Rider Delivery', icon: <Bike className="w-4 h-4 text-emerald-600" />, badge: 'Courier App' },
-  ];
-
-  const handleNavClick = (id: string) => {
-    onNavSelect(id);
-    setIsMobileDrawerOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const getBadgeTone = (color?: NavItemConfig['badgeColor']) => {
+    switch (color) {
+      case 'emerald':
+        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      case 'amber':
+        return 'bg-amber-50 text-amber-800 border-amber-200';
+      case 'rose':
+        return 'bg-red-50 text-red-700 border-red-200';
+      default:
+        return 'bg-brand-50 text-brand-700 border-brand-200';
+    }
   };
 
-  const portalTheme = {
-    admin: {
-      brandTag: 'bg-purple-50 text-purple-700 border-purple-200',
-      activeItem: 'bg-slate-900 text-white shadow-sm font-bold',
-      accentDot: 'bg-purple-500',
-    },
-    partner: {
-      brandTag: 'bg-amber-50 text-amber-700 border-amber-200',
-      activeItem: 'bg-brand-600 text-white shadow-sm font-bold',
-      accentDot: 'bg-amber-500',
-    },
-    rider: {
-      brandTag: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      activeItem: 'bg-emerald-600 text-white shadow-sm font-bold',
-      accentDot: 'bg-emerald-500',
-    },
-  }[portal];
+  const renderNavList = (closeDrawer?: () => void) => (
+    <nav className="space-y-1" aria-label={portalTitle}>
+      {navItems.map((item) => {
+        const isActive = item.id === activeNavId;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              onNavSelect(item.id);
+              closeDrawer?.();
+            }}
+            aria-current={isActive ? 'page' : undefined}
+            className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-sm font-medium flex items-center justify-between gap-2.5 transition-colors ${isActive
+                ? 'bg-ink text-surface-50 font-semibold'
+                : 'text-ink-muted hover:text-ink hover:bg-surface-100'
+              }`}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <span className="shrink-0">{item.icon}</span>
+              <span className="truncate">{item.label}</span>
+            </span>
+            {item.badge !== undefined && item.badge !== 0 && item.badge !== '0' && (
+              <span
+                className={`font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded border tabular-nums shrink-0 ${isActive ? 'bg-surface-50/15 text-surface-50 border-surface-50/20' : getBadgeTone(item.badgeColor)
+                  }`}
+              >
+                {item.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </nav>
+  );
 
   return (
-    <div className="min-h-screen bg-slate-50/70 text-slate-900 flex flex-col font-sans selection:bg-brand-500 selection:text-white pb-24 md:pb-8">
-      {/* 1. TOP GLOBAL STRIP */}
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200/80 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16 gap-4">
-          {/* Left: Mobile menu button + KHABAR Logo */}
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-surface-warm text-ink flex flex-col lg:flex-row">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen border-r border-border bg-surface-50">
+        <div className="px-4 py-4 border-b border-border space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-lg font-extrabold tracking-tight text-ink">KHABAR</span>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200">
+              {portalBadge}
+            </span>
+          </div>
+          <p className="text-xs font-medium text-ink-muted truncate">{portalTitle}</p>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3">{renderNavList()}</div>
+
+        <div className="p-3 border-t border-border space-y-2 bg-surface-warm/60">
+          {authenticatedUser && (
+            <div className="px-2 py-1 text-xs">
+              <p className="font-semibold text-ink truncate">{authenticatedUser.name}</p>
+              <p className="text-ink-muted truncate">{authenticatedUser.email}</p>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
             <button
-              onClick={() => setIsMobileDrawerOpen(true)}
-              className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
-              aria-label="Open Navigation"
+              type="button"
+              onClick={() => setPortalMode('customer')}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-border bg-surface-50 text-xs font-semibold text-ink hover:border-border-strong inline-flex items-center justify-center gap-1.5"
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Storefront</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                logoutUser();
+                setPortalMode('customer');
+              }}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-border bg-surface-50 text-xs font-semibold text-red-700 hover:bg-red-50 inline-flex items-center justify-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign out</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Shell */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 bg-surface-50/95 backdrop-blur-sm border-b border-border px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open portal navigation"
+              className="lg:hidden w-11 h-11 rounded-xl border border-border bg-surface-warm flex items-center justify-center text-ink shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
-
-            <div
-              onClick={() => setPortalMode('customer')}
-              className="flex items-center gap-2 cursor-pointer group"
-              title="Return to Customer App"
-            >
-              <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white font-display font-black text-lg shadow-brand group-hover:scale-105 transition-transform">
-                খ
-              </div>
-              <div className="hidden sm:block">
-                <span className="font-display font-black text-lg text-slate-900 tracking-tight">
-                  KHABAR
-                </span>
-                <span className={`ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full border ${portalTheme.brandTag}`}>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm sm:text-base font-bold text-ink truncate">{portalTitle}</h1>
+                <span className="lg:hidden text-[11px] font-semibold px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200 shrink-0">
                   {portalBadge}
                 </span>
               </div>
+              <p className="hidden sm:block text-[11px] text-ink-muted">
+                {language === 'bn' ? 'লোকাল ডেমো অপারেশন পোর্টাল' : 'Local operational demo mode'}
+              </p>
             </div>
           </div>
 
-          {/* Center / Portal specific header tools */}
-          <div className="flex-1 flex items-center justify-center max-w-xl">
+          <div className="flex items-center gap-2 shrink-0">
             {headerControls}
-          </div>
-
-          {/* Right Tools: Portal Selector Dropdown + Notifications + Exit to Customer */}
-          <div className="flex items-center gap-2.5">
-            {/* Quick Return to Customer App */}
             <button
+              type="button"
+              onClick={toggleLanguage}
+              aria-label="Toggle language"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-border bg-surface-warm text-xs font-semibold text-ink inline-flex items-center gap-1 hover:border-border-strong"
+            >
+              <Globe className="w-3.5 h-3.5 text-ink-muted" />
+              <span>{language === 'en' ? 'বাংলা' : 'EN'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setPortalMode('customer')}
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all"
+              className="hidden sm:inline-flex lg:hidden items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl border border-border bg-surface-50 text-xs font-semibold text-ink"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Customer View</span>
-            </button>
-
-            {/* Portal Switcher Dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setIsPortalMenuOpen(!isPortalMenuOpen)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold hover:bg-black transition-all shadow-xs"
-              >
-                <span className="capitalize">{portal}</span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-              </button>
-
-              {isPortalMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                    Switch Workspace Portal
-                  </div>
-                  <div className="py-1 space-y-1">
-                    {portals.map((p) => (
-                      <button
-                        key={p.mode}
-                        onClick={() => {
-                          setPortalMode(p.mode);
-                          setIsPortalMenuOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-colors text-left ${
-                          portalMode === p.mode
-                            ? 'bg-slate-100 text-slate-900 font-black'
-                            : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          {p.icon}
-                          <span>{p.label}</span>
-                        </div>
-                        <span className="text-[10px] text-slate-400 font-semibold">{p.badge}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Notification Drawer Button */}
-            <button
-              onClick={() => setIsNotificationDrawerOpen(true)}
-              className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
-              title="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-              {unreadNotificationsCount > 0 && (
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-brand-500 animate-pulse" />
-              )}
+              <Store className="w-3.5 h-3.5" />
+              <span>Storefront</span>
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* 2. BODY SHELL: SIDEBAR + MAIN WORKSPACE */}
-      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex gap-6 items-start flex-1">
-        {/* Desktop Collapsible Sidebar */}
-        <aside
-          className={`hidden md:block shrink-0 transition-all duration-200 bg-white rounded-3xl border border-slate-200/80 shadow-card p-3 sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto hide-scrollbar ${
-            isSidebarCollapsed ? 'w-20' : 'w-64'
-          }`}
-        >
-          {/* Collapse Toggle */}
-          <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100 px-2">
-            {!isSidebarCollapsed && (
-              <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
-                {portalTitle}
-              </span>
-            )}
-            <button
-              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors ml-auto"
-              title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            >
-              {isSidebarCollapsed ? (
-                <ChevronRight className="w-4 h-4" />
-              ) : (
-                <ChevronLeft className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-
-          {/* Navigation Links */}
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const isActive = activeNavId === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleNavClick(item.id)}
-                  title={isSidebarCollapsed ? item.label : undefined}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all ${
-                    isActive
-                      ? portalTheme.activeItem
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  } ${isSidebarCollapsed ? 'justify-center px-2' : ''}`}
-                >
-                  <span className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`}>
-                    {item.icon}
-                  </span>
-
-                  {!isSidebarCollapsed && (
-                    <>
-                      <span className="flex-1 text-left truncate">{item.label}</span>
-                      {item.badge !== undefined && (
-                        <span
-                          className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                            isActive
-                              ? 'bg-white/20 text-white'
-                              : item.badgeColor === 'emerald'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : item.badgeColor === 'amber'
-                              ? 'bg-amber-50 text-amber-700'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
-        {/* Main Content Workspace */}
-        <main className="flex-1 min-w-0">{children}</main>
+        {/* Scrollable Workspace */}
+        <main className={`flex-1 p-4 sm:p-6 ${mobileBottomNavItems ? 'pb-24 lg:pb-8' : 'pb-10'}`}>
+          <div className="max-w-7xl mx-auto">{children}</div>
+        </main>
       </div>
 
-      {/* 3. MOBILE SLIDE-OUT DRAWER */}
-      {isMobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 md:hidden bg-black/60 backdrop-blur-xs flex animate-in fade-in duration-150">
-          <div className="w-72 bg-white h-full p-4 flex flex-col shadow-2xl animate-in slide-in-from-left duration-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-brand-600 flex items-center justify-center text-white font-display font-black text-sm">
-                  খ
-                </div>
-                <div>
-                  <h3 className="font-display font-black text-sm text-slate-900">KHABAR</h3>
-                  <span className="text-[10px] font-bold text-slate-400">{portalTitle}</span>
-                </div>
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden bg-ink/45 flex justify-start"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            ref={mobileDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Portal menu"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="w-72 max-w-[85vw] h-full bg-surface-50 border-r border-border flex flex-col focus:outline-none"
+          >
+            <div className="px-4 py-4 border-b border-border flex items-center justify-between">
+              <div>
+                <p className="text-base font-extrabold text-ink">KHABAR</p>
+                <p className="text-xs text-ink-muted">{portalBadge}</p>
               </div>
               <button
-                onClick={() => setIsMobileDrawerOpen(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close portal menu"
+                className="w-11 h-11 rounded-xl border border-border flex items-center justify-center text-ink-muted hover:text-ink"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-
-            <div className="flex-1 overflow-y-auto py-3 space-y-1 hide-scrollbar">
-              {navItems.map((item) => {
-                const isActive = activeNavId === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => handleNavClick(item.id)}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold ${
-                      isActive ? portalTheme.activeItem : 'text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span>{item.icon}</span>
-                      <span>{item.label}</span>
-                    </div>
-                    {item.badge !== undefined && (
-                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 space-y-2">
+            <div className="flex-1 overflow-y-auto p-3">{renderNavList(() => setMobileMenuOpen(false))}</div>
+            <div className="p-3 border-t border-border grid grid-cols-2 gap-2 bg-surface-warm">
               <button
-                onClick={() => setPortalMode('customer')}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-brand-50 text-brand-600 text-xs font-bold"
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setPortalMode('customer');
+                }}
+                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-border bg-surface-50 text-xs font-semibold text-ink inline-flex items-center justify-center gap-1.5"
               >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Return to Customer App</span>
+                <Store className="w-3.5 h-3.5" />
+                <span>Storefront</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  logoutUser();
+                  setPortalMode('customer');
+                }}
+                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-red-200 bg-red-50 text-xs font-semibold text-red-700 inline-flex items-center justify-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign out</span>
               </button>
             </div>
           </div>
-          <div className="flex-1" onClick={() => setIsMobileDrawerOpen(false)} />
         </div>
       )}
 
-      {/* 4. MOBILE BOTTOM THUMB NAVIGATION */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2 flex items-center justify-around shadow-lg">
-        {(mobileBottomNavItems || navItems.slice(0, 5)).map((item) => {
-          const isActive = activeNavId === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => handleNavClick(item.id)}
-              className={`flex flex-col items-center gap-0.5 py-1 px-2 rounded-xl transition-colors relative ${
-                isActive ? 'text-brand-600 font-black' : 'text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              <div className="relative">
-                {item.icon}
-                {item.badge !== undefined && (
-                  <span className="absolute -top-1 -right-2 w-3.5 h-3.5 rounded-full bg-brand-500 text-white text-[8px] font-bold flex items-center justify-center">
-                    {item.badge}
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] tracking-tight">{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Optional Mobile Bottom Navigation */}
+      {mobileBottomNavItems && mobileBottomNavItems.length > 0 && (
+        <nav
+          aria-label="Mobile portal quick navigation"
+          className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-surface-50/95 backdrop-blur-sm border-t border-border px-2 py-1.5 grid gap-1"
+          style={{ gridTemplateColumns: `repeat(${mobileBottomNavItems.length}, minmax(0, 1fr))` }}
+        >
+          {mobileBottomNavItems.map((item) => {
+            const isActive = item.id === activeNavId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavSelect(item.id)}
+                className={`min-h-[46px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${isActive ? 'text-brand-700 bg-brand-50' : 'text-ink-muted hover:text-ink'
+                  }`}
+              >
+                <span className="shrink-0">{item.icon}</span>
+                <span className="truncate max-w-full">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 };

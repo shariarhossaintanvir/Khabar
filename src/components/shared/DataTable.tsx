@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export interface Column<T> {
   header: string;
@@ -12,6 +12,7 @@ interface DataTableProps<T> {
   columns: Column<T>[];
   data: T[];
   keyExtractor: (item: T) => string;
+  onRowClick?: (item: T) => void;
   renderMobileCard?: (item: T) => React.ReactNode;
   emptyMessage?: string;
   emptySubtext?: string;
@@ -25,129 +26,140 @@ export function DataTable<T>({
   columns,
   data,
   keyExtractor,
+  onRowClick,
   renderMobileCard,
-  emptyMessage = 'No data available',
-  emptySubtext = 'Try changing your search or filter settings.',
-  itemsPerPage = 10,
+  emptyMessage = 'No records found',
+  emptySubtext = 'Adjust your search or filter selection.',
+  itemsPerPage,
   currentPage = 1,
   onPageChange,
   className = '',
 }: DataTableProps<T>) {
-  const totalPages = Math.ceil(data.length / itemsPerPage) || 1;
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedData = data.slice(startIndex, startIndex + itemsPerPage);
+  const totalPages = itemsPerPage ? Math.max(1, Math.ceil(data.length / itemsPerPage)) : 1;
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const pageData = itemsPerPage
+    ? data.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage)
+    : data;
+
+  const renderCell = (item: T, col: Column<T>) => {
+    if (typeof col.accessor === 'function') {
+      return col.accessor(item);
+    }
+    if (col.accessor) {
+      return String(item[col.accessor] ?? '');
+    }
+    return null;
+  };
 
   if (data.length === 0) {
     return (
-      <div className="bg-white rounded-3xl p-12 border border-slate-100 shadow-card text-center space-y-3">
-        <div className="w-14 h-14 rounded-2xl bg-slate-50 text-slate-400 flex items-center justify-center mx-auto border border-slate-100">
-          <Inbox className="w-7 h-7" />
-        </div>
-        <h4 className="font-display font-black text-base text-slate-800 tracking-tight">
-          {emptyMessage}
-        </h4>
-        <p className="text-xs text-slate-400 max-w-sm mx-auto">{emptySubtext}</p>
+      <div className={`rounded-2xl border border-border bg-surface-50 p-8 text-center ${className}`}>
+        <p className="text-sm font-bold text-ink">{emptyMessage}</p>
+        <p className="text-xs text-ink-muted mt-1">{emptySubtext}</p>
       </div>
     );
   }
 
   return (
-    <div className={`bg-white rounded-3xl border border-slate-100 shadow-card overflow-hidden ${className}`}>
-      {/* Desktop & Tablet Table */}
-      <div className={`${renderMobileCard ? 'hidden md:block' : 'block'} overflow-x-auto`}>
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              {columns.map((col, idx) => (
-                <th
-                  key={idx}
-                  className={`py-3.5 px-4 sm:px-6 ${col.className || ''} ${
-                    col.align === 'right'
-                      ? 'text-right'
-                      : col.align === 'center'
-                      ? 'text-center'
-                      : 'text-left'
-                  }`}
-                >
-                  {col.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-50 text-xs sm:text-sm">
-            {paginatedData.map((item) => {
-              const key = keyExtractor(item);
-              return (
-                <tr
-                  key={key}
-                  className="hover:bg-slate-50/60 transition-colors duration-100 group"
-                >
-                  {columns.map((col, cIdx) => {
-                    let content: React.ReactNode = null;
-                    if (typeof col.accessor === 'function') {
-                      content = col.accessor(item);
-                    } else if (col.accessor) {
-                      content = (item[col.accessor] as unknown) as React.ReactNode;
-                    }
-                    return (
-                      <td
-                        key={cIdx}
-                        className={`py-4 px-4 sm:px-6 text-slate-800 ${col.className || ''} ${
-                          col.align === 'right'
-                            ? 'text-right'
-                            : col.align === 'center'
-                            ? 'text-center'
-                            : 'text-left'
-                        }`}
-                      >
-                        {content}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+    <div className={`space-y-3 ${className}`}>
+      {/* Narrow-Screen Card View */}
+      <div className="md:hidden space-y-3">
+        {pageData.map((item) => (
+          <div key={keyExtractor(item)}>
+            {renderMobileCard ? (
+              renderMobileCard(item)
+            ) : (
+              <div
+                onClick={onRowClick ? () => onRowClick(item) : undefined}
+                className={`rounded-2xl border border-border bg-surface-50 p-4 space-y-2 ${
+                  onRowClick ? 'cursor-pointer hover:border-border-strong' : ''
+                }`}
+              >
+                {columns.map((col, cIdx) => (
+                  <div key={cIdx} className="flex items-start justify-between gap-3 text-xs">
+                    <span className="font-medium text-ink-muted shrink-0">{col.header}</span>
+                    <div className="text-right text-ink font-medium min-w-0">{renderCell(item, col)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
       </div>
 
-      {/* Mobile Card Conversion */}
-      {renderMobileCard && (
-        <div className="md:hidden divide-y divide-slate-100">
-          {paginatedData.map((item) => (
-            <div key={keyExtractor(item)} className="p-4 hover:bg-slate-50/50 transition-colors">
-              {renderMobileCard(item)}
-            </div>
-          ))}
+      {/* Desktop / Tablet Data Table */}
+      <div className="hidden md:block rounded-2xl border border-border bg-surface-50 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-border bg-surface-warm">
+                {columns.map((col, idx) => (
+                  <th
+                    key={idx}
+                    scope="col"
+                    className={`px-4 py-3 text-xs font-semibold text-ink-muted whitespace-nowrap ${
+                      col.align === 'right'
+                        ? 'text-right'
+                        : col.align === 'center'
+                        ? 'text-center'
+                        : 'text-left'
+                    } ${col.className || ''}`}
+                  >
+                    {col.header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/80 text-sm">
+              {pageData.map((item) => (
+                <tr
+                  key={keyExtractor(item)}
+                  onClick={onRowClick ? () => onRowClick(item) : undefined}
+                  className={onRowClick ? 'hover:bg-surface-warm/75 cursor-pointer transition-colors' : 'hover:bg-surface-warm/40'}
+                >
+                  {columns.map((col, idx) => (
+                    <td
+                      key={idx}
+                      className={`px-4 py-3.5 align-middle ${
+                        col.align === 'right'
+                          ? 'text-right'
+                          : col.align === 'center'
+                          ? 'text-center'
+                          : 'text-left'
+                      } ${col.className || ''}`}
+                    >
+                      {renderCell(item, col)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
 
-      {/* Pagination Bar */}
-      {totalPages > 1 && (
-        <div className="px-5 py-3.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          <span>
-            Showing <strong className="text-slate-800">{startIndex + 1}</strong> to{' '}
-            <strong className="text-slate-800">
-              {Math.min(startIndex + itemsPerPage, data.length)}
-            </strong>{' '}
-            of <strong className="text-slate-800">{data.length}</strong> items
-          </span>
-
+      {/* Pagination */}
+      {itemsPerPage && totalPages > 1 && onPageChange && (
+        <div className="flex items-center justify-between gap-3 px-1">
+          <p className="text-xs text-ink-muted tabular-nums">
+            Page {safePage} of {totalPages} ({data.length} records)
+          </p>
           <div className="flex items-center gap-1.5">
             <button
-              disabled={currentPage <= 1}
-              onClick={() => onPageChange?.(currentPage - 1)}
-              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => onPageChange(safePage - 1)}
+              aria-label="Previous page"
+              className="min-w-[40px] min-h-[40px] rounded-xl border border-border bg-surface-50 flex items-center justify-center text-ink disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-2 font-bold text-slate-800">
-              {currentPage} / {totalPages}
-            </span>
             <button
-              disabled={currentPage >= totalPages}
-              onClick={() => onPageChange?.(currentPage + 1)}
-              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => onPageChange(safePage + 1)}
+              aria-label="Next page"
+              className="min-w-[40px] min-h-[40px] rounded-xl border border-border bg-surface-50 flex items-center justify-center text-ink disabled:opacity-40"
             >
               <ChevronRight className="w-4 h-4" />
             </button>

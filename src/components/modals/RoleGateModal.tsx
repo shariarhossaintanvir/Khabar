@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { X, Lock, ShieldCheck, ArrowRight, UserCheck, AlertCircle, ChefHat, Bike, Compass } from 'lucide-react';
-import { useKhabar } from '../../context/KhabarContext';
+import React, { useState, useEffect } from 'react';
+import { Lock, ShieldCheck, X } from 'lucide-react';
 import { UserRole } from '../../security/rbac';
+import { useKhabar } from '../../context/KhabarContext';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export interface RoleGateModalProps {
   isOpen: boolean;
@@ -10,187 +11,217 @@ export interface RoleGateModalProps {
   onSuccess: () => void;
 }
 
+const ROLE_META: Record<
+  UserRole,
+  {
+    titleEn: string;
+    titleBn: string;
+    subtitleEn: string;
+    subtitleBn: string;
+    demoEmail: string;
+    demoPassword: string;
+  }
+> = {
+  CUSTOMER: {
+    titleEn: 'Customer Account',
+    titleBn: 'গ্রাহক অ্যাকাউন্ট',
+    subtitleEn: 'Sign in with customer demo access',
+    subtitleBn: 'গ্রাহক ডেমো অ্যাকাউন্ট দিয়ে প্রবেশ করুন',
+    demoEmail: 'tanvir@khabar.com',
+    demoPassword: 'Khabar@2026',
+  },
+  ADMIN: {
+    titleEn: 'Admin Operations Portal',
+    titleBn: 'অ্যাডমিন অপারেশন পোর্টাল',
+    subtitleEn: 'Platform dispatch, merchants, and finance controls',
+    subtitleBn: 'অর্ডার ডিসপ্যাচ, রেস্তোরাঁ ও পেমেন্ট ব্যবস্থাপনা',
+    demoEmail: 'admin@khabar.com',
+    demoPassword: 'KhabarAdmin@2026',
+  },
+  RESTAURANT: {
+    titleEn: 'Kitchen Partner Portal',
+    titleBn: 'কিচেন পার্টনার পোর্টাল',
+    subtitleEn: 'Live KDS queue, menu availability, and reservations',
+    subtitleBn: 'লাইভ কিচেন অর্ডার কিউ, স্টক ও টেবিল বুকিং',
+    demoEmail: 'partner@takeout.com',
+    demoPassword: 'KhabarPartner@2026',
+  },
+  RIDER: {
+    titleEn: 'Rider Delivery Portal',
+    titleBn: 'রাইডার ডেলিভারি পোর্টাল',
+    subtitleEn: 'Active pickup & drop-off tasks and OTP handoff',
+    subtitleBn: 'চলমান পিকআপ ও ডেলিভারি টাস্ক এবং ওটিপি ভেরিফিকেশন',
+    demoEmail: 'rider@khabar.com',
+    demoPassword: 'KhabarRider@2026',
+  },
+};
+
 export const RoleGateModal: React.FC<RoleGateModalProps> = ({
   isOpen,
   targetRole,
   onClose,
   onSuccess,
 }) => {
-  const { loginWithRoleCredentials, showToast } = useKhabar();
+  const { loginWithRoleCredentials, language } = useKhabar();
+  const isBn = language === 'bn';
+  const dialogRef = useDialogA11y<HTMLDivElement>(isOpen, onClose);
 
-  const [identifier, setIdentifier] = useState('');
+  const meta = ROLE_META[targetRole];
+  const [identifier, setIdentifier] = useState(meta.demoEmail);
   const [password, setPassword] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIdentifier(ROLE_META[targetRole].demoEmail);
+      setPassword('');
+      setErrorMsg(null);
+    }
+  }, [isOpen, targetRole]);
 
   if (!isOpen) return null;
 
-  // Pre-configured demo quick-fill credentials for reviewers
-  const demoConfigs = {
-    ADMIN: {
-      title: 'Operations Admin Console',
-      subtitle: 'Elevated privileges required. Super Admin authentication active.',
-      email: 'admin@khabar.com',
-      pass: 'KhabarAdmin@2026',
-      icon: <Compass className="w-5 h-5 text-amber-500" />,
-      badge: 'Super Admin Security',
-      color: 'bg-amber-500',
-    },
-    RESTAURANT: {
-      title: 'Kitchen Partner POS & KDS',
-      subtitle: 'Restricted to verified kitchen managers and outlet partners.',
-      email: 'partner@takeout.com',
-      pass: 'KhabarPartner@2026',
-      icon: <ChefHat className="w-5 h-5 text-brand-500" />,
-      badge: 'Partner POS Gateway',
-      color: 'bg-brand-500',
-    },
-    RIDER: {
-      title: 'Rider Delivery Courier Portal',
-      subtitle: 'Dedicated portal for active courier partners in Dhaka.',
-      email: 'rider@khabar.com',
-      pass: 'KhabarRider@2026',
-      icon: <Bike className="w-5 h-5 text-emerald-500" />,
-      badge: 'Courier Partner Network',
-      color: 'bg-emerald-500',
-    },
-    CUSTOMER: {
-      title: 'Customer Verification',
-      subtitle: 'Log in to your customer account.',
-      email: 'tanvir@khabar.com',
-      pass: 'Khabar@2026',
-      icon: <UserCheck className="w-5 h-5 text-slate-500" />,
-      badge: 'Customer Security',
-      color: 'bg-slate-500',
-    },
-  };
-
-  const config = demoConfigs[targetRole] || demoConfigs.ADMIN;
-
-  const handleQuickFill = () => {
-    setIdentifier(config.email);
-    setPassword(config.pass);
-    setErrorMessage(null);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
-
-    if (!identifier.trim() || !password.trim()) {
-      setErrorMessage('Please enter your account email and password.');
+    setErrorMsg(null);
+    if (!identifier.trim() || !password) {
+      setErrorMsg(isBn ? 'ইমেইল এবং পাসওয়ার্ড দিন।' : 'Enter portal email and password.');
       return;
     }
 
-    setIsSubmitting(true);
-    const result = await loginWithRoleCredentials(identifier, password, targetRole);
-    setIsSubmitting(false);
+    setIsLoading(true);
+    const res = await loginWithRoleCredentials(identifier.trim(), password, targetRole);
+    setIsLoading(false);
 
-    if (result.success) {
-      showToast(`Authenticated as ${result.user?.name} (${result.user?.role})`, 'success');
+    if (res.success) {
       onSuccess();
     } else {
-      setErrorMessage(result.error || 'Authentication failed. Please verify role credentials.');
+      setErrorMsg(res.error || (isBn ? 'পোর্টাল যাচাইকরণ ব্যর্থ।' : 'Portal verification failed.'));
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden">
-        {/* Header */}
-        <div className="p-6 pb-4 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-2xl ${config.color}/10 flex items-center justify-center`}>
-              {config.icon}
-            </div>
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold tracking-wide uppercase mb-1">
-                <ShieldCheck className="w-3 h-3 text-brand-600" />
-                <span>{config.badge}</span>
-              </div>
-              <h3 className="font-display font-black text-lg text-slate-900 leading-tight">
-                {config.title}
-              </h3>
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/45"
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="role-gate-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-surface-50 border border-border shadow-floating overflow-hidden focus:outline-none"
+      >
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5 text-brand-700" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="role-gate-title" className="text-base font-bold text-ink truncate">
+                {isBn ? meta.titleBn : meta.titleEn}
+              </h2>
+              <p className="text-xs text-ink-muted truncate">
+                {isBn ? meta.subtitleBn : meta.subtitleEn}
+              </p>
             </div>
           </div>
+
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+            aria-label={isBn ? 'বন্ধ করুন' : 'Close portal gate'}
+            className="w-11 h-11 rounded-xl border border-border flex items-center justify-center text-ink-muted hover:text-ink shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <div className="p-6 space-y-4">
-          <p className="text-xs text-slate-500 leading-relaxed">
-            {config.subtitle} Server-side RBAC token verification is active.
-          </p>
-
-          {/* Quick-fill helper for reviewer ease */}
-          <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/60 flex items-center justify-between">
-            <div className="text-[11px] text-amber-900">
-              <span className="font-bold block">Testing Credentials Available:</span>
-              <span className="text-amber-700 text-[10px]">{config.email}</span>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4" noValidate>
+          <div className="rounded-xl border border-border bg-surface-warm p-3 flex items-center justify-between gap-3">
+            <div className="min-w-0 text-xs">
+              <p className="font-semibold text-ink">
+                {isBn ? 'ডেমো পোর্টাল অ্যাক্সেস' : 'Demo portal credentials'}
+              </p>
+              <p className="font-mono text-ink-muted truncate mt-0.5">
+                {meta.demoEmail} · {meta.demoPassword}
+              </p>
             </div>
             <button
               type="button"
-              onClick={handleQuickFill}
-              className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] shadow-xs transition-colors"
+              onClick={() => {
+                setIdentifier(meta.demoEmail);
+                setPassword(meta.demoPassword);
+                setErrorMsg(null);
+              }}
+              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-50 border border-border text-xs font-semibold text-brand-700 hover:border-brand-600 shrink-0"
             >
-              Fill Credentials
+              {isBn ? 'বসান' : 'Fill demo'}
             </button>
           </div>
 
-          {errorMessage && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
+          <div>
+            <label htmlFor="gate-email" className="block text-xs font-semibold text-ink mb-1.5">
+              {isBn ? 'পোর্টাল ইমেইল' : 'Portal email'}
+            </label>
+            <input
+              id="gate-email"
+              type="email"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              className="w-full min-h-[44px] px-3.5 rounded-xl border border-border bg-surface-warm text-sm text-ink focus:outline-none focus:border-brand-600"
+            />
+          </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Account Email or Mobile
-              </label>
+          <div>
+            <label htmlFor="gate-password" className="block text-xs font-semibold text-ink mb-1.5">
+              {isBn ? 'পাসওয়ার্ড' : 'Password'}
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                type="text"
-                required
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="e.g. admin@khabar.com"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                id="gate-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-border bg-surface-warm text-sm text-ink focus:outline-none focus:border-brand-600"
               />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Security Password
-              </label>
-              <div className="relative flex items-center">
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-                />
-              </div>
-            </div>
+          {errorMsg && (
+            <p role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+              {errorMsg}
+            </p>
+          )}
 
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[42px] px-4 py-2 rounded-xl border border-border text-sm font-semibold text-ink"
+            >
+              {isBn ? 'বাতিল' : 'Cancel'}
+            </button>
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full py-3 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50"
+              disabled={isLoading}
+              className="min-h-[42px] px-5 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition-colors disabled:opacity-60"
             >
-              <Lock className="w-4 h-4 text-amber-400" />
-              <span>{isSubmitting ? 'Verifying PBKDF2 Hash...' : `Authorize & Enter ${targetRole}`}</span>
-              <ArrowRight className="w-4 h-4" />
+              {isLoading
+                ? isBn
+                  ? 'যাচাই হচ্ছে...'
+                  : 'Verifying...'
+                : isBn
+                  ? 'পোর্টালে প্রবেশ করুন'
+                  : 'Enter portal'}
             </button>
-          </form>
-        </div>
+          </div>
+        </form>
       </div>
     </div>
   );

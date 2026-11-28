@@ -1,1117 +1,599 @@
 import React, { useState } from 'react';
 import {
-  Store,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
-  Flame,
-  ChefHat,
-  Bike,
-  Volume2,
-  VolumeX,
-  ArrowLeft,
-  Search,
-  Check,
-  X,
+  ArrowRight,
+  BarChart3,
   Calendar,
-  DollarSign,
-  TrendingUp,
-  RefreshCw,
-  Plus,
-  Edit2,
-  Trash2,
-  Star,
-  Users,
-  Eye,
-  Sliders,
-  Sparkles,
-  MapPin,
-  Tag,
+  CheckCircle2,
+  ClipboardList,
+  Flame,
   MessageSquare,
+  Minus,
   Package,
-  Layers,
-  ShoppingBag,
+  Plus,
+  Settings,
+  Store,
+  Utensils,
 } from 'lucide-react';
-import { useKhabar, OrderRecord } from '../../context/KhabarContext';
-import { Restaurant, MenuItem, AddOnOption } from '../../data/khabarData';
+import { OrderRecord, useKhabar } from '../../context/KhabarContext';
+import { MenuItem } from '../../data/khabarData';
 import { AppShell, NavItemConfig } from '../shared/AppShell';
 import { StatCard } from '../shared/StatCard';
 import { ChartCard } from '../shared/ChartCard';
 import { DataTable } from '../shared/DataTable';
 import { StatusBadge } from '../shared/StatusBadge';
-import { FilterBar } from '../shared/FilterBar';
 import { ConfirmationDialog } from '../shared/ConfirmationDialog';
-import { AddFoodModal, CreateOfferModal } from '../admin/AdminModals';
+import { AddFoodModal } from '../admin/AdminModals';
 import { OrderDetailsModal, ReplyReviewModal } from '../partner/PartnerModals';
 
 export const RestaurantPartnerView: React.FC = () => {
   const {
     restaurants,
-    orders,
-    reservations,
-    updateOrderStatus,
-    toggleMenuItemAvailability,
+    activePartnerRestaurantId,
+    setActivePartnerRestaurantId,
     toggleRestaurantOpenStatus,
+    orders,
+    updateOrderStatus,
+    cancelOrder,
+    toggleMenuItemAvailability,
     addMenuItem,
-    deleteMenuItem,
-    replyToReview,
+    updateMenuItem,
     inventory,
     updateInventoryStock,
+    reservations,
+    replyToReview,
     formatBDT,
-    showToast,
-    authenticatedUser,
   } = useKhabar();
 
-  // Selected branch/restaurant outlet with RBAC isolation
-  const isSuperAdmin = authenticatedUser?.role === 'ADMIN';
-  const authorizedOutletId = authenticatedUser?.restaurantId || 'takeout';
-  const [selectedOutletId, setSelectedOutletId] = useState<string>(
-    isSuperAdmin ? (restaurants[0]?.id || 'takeout') : authorizedOutletId
-  );
-  const availableOutlets = isSuperAdmin
-    ? restaurants
-    : restaurants.filter((r) => r.id === authorizedOutletId);
-  const activeRest: Restaurant =
-    availableOutlets.find((r) => r.id === selectedOutletId) || availableOutlets[0] || restaurants[0];
-
-  // Navigation
-  const [activeNav, setActiveNav] = useState<string>('kds');
-
-  // Kitchen Sound Toggle
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-
-  // Modals State
-  const [selectedOrderDetails, setSelectedOrderDetails] = useState<OrderRecord | null>(null);
+  const [activeNav, setActiveNav] = useState('kds');
+  const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
   const [isAddFoodOpen, setIsAddFoodOpen] = useState(false);
-  const [isCreateOfferOpen, setIsCreateOfferOpen] = useState(false);
-  const [activeReplyReview, setActiveReplyReview] = useState<{ id: string; name: string; comment: string } | null>(null);
+  const [editingDish, setEditingDish] = useState<MenuItem | undefined>(undefined);
+  const [replyTarget, setReplyTarget] = useState<{ id: string; customerName: string; comment: string } | null>(null);
+  const [rejectOrderTarget, setRejectOrderTarget] = useState<OrderRecord | null>(null);
 
-  // Confirmation Dialog
-  const [confirmDialog, setConfirmDialog] = useState<{
-    isOpen: boolean;
-    title: string;
-    description: string;
-    confirmText?: string;
-    isDestructive?: boolean;
-    onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: '',
-    description: '',
-    onConfirm: () => {},
-  });
+  const partnerRestaurant =
+    restaurants.find((r) => r.id === activePartnerRestaurantId) || restaurants[0];
 
-  // Filter states
-  const [menuSearch, setMenuSearch] = useState('');
-  const [selectedMenuCategory, setSelectedMenuCategory] = useState('All');
+  const kitchenOrders = orders.filter((o) => o.restaurantId === partnerRestaurant.id);
+  const activeKitchenOrders = kitchenOrders.filter((o) =>
+    ['PLACED', 'CONFIRMED', 'PREPARING', 'PICKED_UP'].includes(o.status)
+  );
+  const partnerInventory = inventory.filter((inv) => inv.restaurantId === partnerRestaurant.id);
+  const partnerReservations = reservations.filter((res) => res.restaurantId === partnerRestaurant.id);
 
-  // Partner Nav Items
-  const partnerNavItems: NavItemConfig[] = [
-    { id: 'overview', label: 'Overview', icon: <TrendingUp className="w-4 h-4" /> },
+  const navItems: NavItemConfig[] = [
     {
       id: 'kds',
-      label: 'Live Kitchen KDS',
-      icon: <ChefHat className="w-4 h-4" />,
-      badge: orders.filter((o) => o.status === 'CONFIRMED' || o.status === 'PREPARING').length,
-      badgeColor: 'brand',
+      label: 'Live kitchen KDS',
+      icon: <Flame className="w-4 h-4" />,
+      badge: activeKitchenOrders.length,
     },
-    { id: 'orders', label: 'Order History', icon: <ShoppingBag className="w-4 h-4" /> },
-    { id: 'menu', label: 'Menu Manager', icon: <Tag className="w-4 h-4" />, badge: activeRest?.menuItems.length },
-    { id: 'inventory', label: 'Inventory & Stock', icon: <Package className="w-4 h-4" /> },
-    { id: 'reservations', label: 'Table Bookings', icon: <Calendar className="w-4 h-4" /> },
-    { id: 'reviews', label: 'Customer Reviews', icon: <Star className="w-4 h-4" /> },
-    { id: 'analytics', label: 'Analytics', icon: <Layers className="w-4 h-4" /> },
-    { id: 'profile', label: 'Outlet Profile & Preview', icon: <Store className="w-4 h-4" /> },
-    { id: 'settings', label: 'Kitchen Settings', icon: <Sliders className="w-4 h-4" /> },
+    { id: 'overview', label: 'Kitchen summary', icon: <Store className="w-4 h-4" /> },
+    { id: 'orders', label: 'Order log', icon: <ClipboardList className="w-4 h-4" /> },
+    { id: 'menu', label: 'Menu 86 / availability', icon: <Utensils className="w-4 h-4" /> },
+    {
+      id: 'inventory',
+      label: 'Stock pantry',
+      icon: <Package className="w-4 h-4" />,
+      badge: partnerInventory.filter((i) => i.status !== 'IN_STOCK').length || undefined,
+      badgeColor: 'amber',
+    },
+    { id: 'reservations', label: 'Table bookings', icon: <Calendar className="w-4 h-4" />, badge: partnerReservations.length || undefined },
+    { id: 'reviews', label: 'Customer reviews', icon: <MessageSquare className="w-4 h-4" /> },
+    { id: 'analytics', label: 'Sales breakdown', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'settings', label: 'Kitchen hours', icon: <Settings className="w-4 h-4" /> },
   ];
 
-  // Orders filtered for this restaurant
-  const restOrders = orders.filter(
-    (o) => o.restaurantId === activeRest.id || o.restaurantName.toLowerCase().includes(activeRest.name.toLowerCase())
-  );
+  const handleAdvanceTicket = (order: OrderRecord) => {
+    if (order.status === 'PLACED' || order.status === 'CONFIRMED') {
+      updateOrderStatus(order.id, 'PREPARING');
+    } else if (order.status === 'PREPARING') {
+      updateOrderStatus(order.id, 'PICKED_UP');
+    }
+  };
 
-  // KDS Stages
-  const newOrders = restOrders.filter((o) => o.status === 'PLACED' || o.status === 'CONFIRMED');
-  const preparingOrders = restOrders.filter((o) => o.status === 'PREPARING');
-  const readyOrders = restOrders.filter((o) => o.status === 'PICKED_UP');
-  const transitOrders = restOrders.filter((o) => o.status === 'ON_THE_WAY');
+  const getTicketCta = (status: OrderRecord['status']) => {
+    if (status === 'PLACED' || status === 'CONFIRMED') return 'Accept & start cooking';
+    if (status === 'PREPARING') return 'Mark ready & hand to rider';
+    return null;
+  };
 
-  // Header Outlet Controls
-  const headerControls = (
-    <div className="flex items-center gap-3 w-full max-w-lg justify-center sm:justify-end">
-      {/* Branch Selector */}
-      <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-2xl border border-slate-200/80">
-        <Store className="w-3.5 h-3.5 text-amber-600" />
-        <select
-          value={selectedOutletId}
-          disabled={!isSuperAdmin && availableOutlets.length <= 1}
-          onChange={(e) => {
-            setSelectedOutletId(e.target.value);
-            showToast(`Switched active branch to ${restaurants.find((r) => r.id === e.target.value)?.name}`);
-          }}
-          className="bg-transparent text-xs font-bold text-slate-800 focus:outline-hidden disabled:opacity-90"
-        >
-          {availableOutlets.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name} {!isSuperAdmin && '(Authorized)'}
-            </option>
-          ))}
-        </select>
-      </div>
+  const kdsIncoming = activeKitchenOrders.filter((o) => o.status === 'PLACED' || o.status === 'CONFIRMED');
+  const kdsCooking = activeKitchenOrders.filter((o) => o.status === 'PREPARING');
+  const kdsReady = activeKitchenOrders.filter((o) => o.status === 'PICKED_UP');
 
-      {/* Kitchen Open / Closed Toggle */}
-      <button
-        onClick={() => toggleRestaurantOpenStatus(activeRest.id)}
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-bold transition-all border ${
-          activeRest.isOpen
-            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-            : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-        }`}
+  const renderTicketCard = (order: OrderRecord) => {
+    const cta = getTicketCta(order.status);
+    const hasNotes =
+      Boolean(order.deliveryInstructions) ||
+      order.items.some((item) => Boolean(item.specialInstructions));
+
+    return (
+      <article
+        key={order.id}
+        className="rounded-2xl border border-border bg-surface-50 p-4 space-y-3 flex flex-col justify-between"
       >
-        <span
-          className={`w-2 h-2 rounded-full ${
-            activeRest.isOpen ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'
-          }`}
-        />
-        <span>{activeRest.isOpen ? 'Accepting Orders' : 'Kitchen Closed'}</span>
-      </button>
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-sm font-bold text-ink">#{order.id}</span>
+                <StatusBadge status={order.status} size="sm" />
+              </div>
+              <p className="text-xs text-ink-muted mt-1">
+                {order.customerName} · {order.placedAt} · PIN{' '}
+                <span className="font-mono font-bold text-ink">{order.orderDeliveryOTP || '2026'}</span>
+              </p>
+            </div>
+            <span className="font-mono text-sm font-bold text-ink tabular-nums">
+              {formatBDT(order.total)}
+            </span>
+          </div>
 
-      {/* Audio Bell Alert Toggle */}
-      <button
-        onClick={() => {
-          setSoundEnabled(!soundEnabled);
-          showToast(soundEnabled ? 'Kitchen order chimes muted.' : 'Kitchen order chimes active.');
-        }}
-        className={`p-2 rounded-xl border transition-colors ${
-          soundEnabled
-            ? 'bg-amber-50 text-amber-600 border-amber-200'
-            : 'bg-slate-100 text-slate-400 border-slate-200'
-        }`}
-        title={soundEnabled ? 'Mute Kitchen Audio' : 'Unmute Kitchen Audio'}
-      >
-        {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-      </button>
-    </div>
-  );
+          {/* Quantities & Dishes */}
+          <ul className="space-y-2 border-t border-b border-border py-2.5">
+            {order.items.map((item) => (
+              <li key={item.id} className="text-sm space-y-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-ink text-surface-50 font-mono text-xs font-bold tabular-nums shrink-0">
+                    {item.quantity}x
+                  </span>
+                  <span className="font-semibold text-ink">{item.menuItem.name}</span>
+                </div>
+                {(item.selectedSize || item.selectedAddOns.length > 0) && (
+                  <p className="text-xs text-ink-muted pl-8">
+                    {[item.selectedSize, ...item.selectedAddOns.map((a) => a.name)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+                {item.specialInstructions && (
+                  <p className="ml-8 text-xs font-medium text-amber-950 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                    Dish note: {item.specialInstructions}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          {order.deliveryInstructions && (
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
+              <strong>Order note:</strong> {order.deliveryInstructions}
+            </div>
+          )}
+
+          {!hasNotes && (
+            <p className="text-xs text-ink-subtle">No special preparation notes.</p>
+          )}
+        </div>
+
+        <div className="pt-1 flex flex-wrap items-center gap-2">
+          {cta && (
+            <button
+              type="button"
+              onClick={() => handleAdvanceTicket(order)}
+              className="flex-1 min-h-[42px] px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs sm:text-sm font-semibold hover:bg-brand-700 inline-flex items-center justify-center gap-1.5"
+            >
+              <span>{cta}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setInspectingOrder(order)}
+            className="min-h-[42px] px-3 py-2 rounded-xl border border-border bg-surface-warm text-xs font-semibold text-ink"
+          >
+            Ticket
+          </button>
+          {(order.status === 'PLACED' || order.status === 'CONFIRMED') && (
+            <button
+              type="button"
+              onClick={() => setRejectOrderTarget(order)}
+              className="min-h-[42px] px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold"
+            >
+              Reject
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  };
 
   return (
     <AppShell
       portal="partner"
-      portalBadge="Restaurant POS"
-      portalTitle={activeRest.name}
-      navItems={partnerNavItems}
+      portalBadge="Kitchen KDS"
+      portalTitle={partnerRestaurant.name}
+      navItems={navItems}
       activeNavId={activeNav}
       onNavSelect={setActiveNav}
-      headerControls={headerControls}
+      headerControls={
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Switch partner kitchen"
+            value={partnerRestaurant.id}
+            onChange={(e) => setActivePartnerRestaurantId(e.target.value)}
+            className="hidden sm:block min-h-[38px] px-2.5 rounded-xl border border-border bg-surface-warm text-xs font-semibold text-ink"
+          >
+            {restaurants.slice(0, 5).map((r) => (
+              <option key={r.id} value={r.id}>{r.name}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => toggleRestaurantOpenStatus(partnerRestaurant.id)}
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold ${
+              partnerRestaurant.isOpen
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border-red-200 text-red-700'
+            }`}
+          >
+            {partnerRestaurant.isOpen ? 'Kitchen open' : 'Paused'}
+          </button>
+        </div>
+      }
+      mobileBottomNavItems={[
+        { id: 'kds', label: 'KDS Queue', icon: <Flame className="w-4 h-4" /> },
+        { id: 'menu', label: 'Menu', icon: <Utensils className="w-4 h-4" /> },
+        { id: 'inventory', label: 'Stock', icon: <Package className="w-4 h-4" /> },
+        { id: 'reservations', label: 'Tables', icon: <Calendar className="w-4 h-4" /> },
+      ]}
     >
-      {/* 1. OVERVIEW VIEW */}
-      {activeNav === 'overview' && (
-        <div className="space-y-6 animate-in fade-in duration-150">
-          {/* Outlet Banner */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <img
-                src={activeRest.logo}
-                alt={activeRest.name}
-                className="w-16 h-16 rounded-2xl object-cover border border-slate-100 shadow-xs"
-              />
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="font-display font-black text-2xl text-slate-900 tracking-tight">
-                    Good afternoon, {activeRest.name}
-                  </h1>
-                  <StatusBadge status={activeRest.isOpen ? 'ACTIVE' : 'CLOSED'} size="sm" pulse />
-                </div>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                  Here is your kitchen and delivery operations overview today in {activeRest.address}.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setActiveNav('kds')}
-                className="px-4 py-2.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:shadow-brand transition-all"
-              >
-                <ChefHat className="w-4 h-4" />
-                <span>Open Live Kitchen Board</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Key Metrics */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <StatCard
-              title="Today's Orders"
-              value="68 Orders"
-              icon={<ShoppingBag className="w-5 h-5" />}
-              trend={{ value: '+14.2%', isPositive: true }}
-              sparkline={[20, 32, 28, 45, 52, 68]}
-              accent="brand"
-              onClick={() => setActiveNav('kds')}
-            />
-            <StatCard
-              title="Today's Gross Sales"
-              value="৳42,850"
-              icon={<DollarSign className="w-5 h-5" />}
-              trend={{ value: '+18.5%', isPositive: true }}
-              sparkline={[140, 180, 220, 310, 380, 428]}
-              accent="emerald"
-            />
-            <StatCard
-              title="Average Order Value"
-              value="৳630"
-              icon={<TrendingUp className="w-5 h-5" />}
-              trend={{ value: '+4.0%', isPositive: true }}
-              accent="blue"
-            />
-            <StatCard
-              title="Customer Rating"
-              value={`★ ${activeRest.rating}`}
-              icon={<Star className="w-5 h-5" />}
-              subtext={`${activeRest.reviewsCount} customer reviews`}
-              accent="amber"
-              onClick={() => setActiveNav('reviews')}
-            />
-            <StatCard
-              title="Pending In Kitchen"
-              value={`${newOrders.length + preparingOrders.length} Active`}
-              icon={<Clock className="w-5 h-5" />}
-              subtext="Avg prep time: 18 min"
-              accent="purple"
-              onClick={() => setActiveNav('kds')}
-            />
-            <StatCard
-              title="Dishes In Stock"
-              value={`${activeRest.menuItems.filter((m) => m.isAvailable !== false).length} / ${activeRest.menuItems.length}`}
-              icon={<Tag className="w-5 h-5" />}
-              subtext="Full catalog active"
-              accent="emerald"
-              onClick={() => setActiveNav('menu')}
-            />
-          </div>
-
-          {/* Analytics Chart */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-8">
-              <ChartCard
-                title="Weekly Restaurant Revenue (BDT)"
-                subtitle="Net kitchen sales after KHABAR merchant commission"
-                data={[
-                  { label: 'Mon', value: 32000, formattedValue: '৳32,000' },
-                  { label: 'Tue', value: 38500, formattedValue: '৳38,500' },
-                  { label: 'Wed', value: 35200, formattedValue: '৳35,200' },
-                  { label: 'Thu', value: 41000, formattedValue: '৳41,000' },
-                  { label: 'Fri', value: 58400, formattedValue: '৳58,400' },
-                  { label: 'Sat', value: 62000, formattedValue: '৳62,000' },
-                  { label: 'Sun', value: 42850, formattedValue: '৳42,850' },
-                ]}
-                type="area"
-                height={220}
-              />
-            </div>
-            <div className="lg:col-span-4">
-              <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-card space-y-4 h-full flex flex-col justify-between">
-                <div>
-                  <h3 className="font-display font-black text-lg text-slate-900">Bestselling Dishes</h3>
-                  <p className="text-xs text-slate-400">Items driving highest revenue this week</p>
-
-                  <div className="mt-4 space-y-3">
-                    {activeRest.menuItems.slice(0, 4).map((item, idx) => (
-                      <div key={item.id} className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2.5">
-                          <span className="w-5 h-5 rounded-md bg-brand-50 text-brand-700 font-bold flex items-center justify-center text-[10px]">
-                            {idx + 1}
-                          </span>
-                          <span className="font-bold text-slate-800 truncate max-w-[140px]">{item.name}</span>
-                        </div>
-                        <strong className="text-slate-900">৳{item.price}</strong>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setActiveNav('menu')}
-                  className="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
-                >
-                  Manage Full Menu
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 2. LIVE ORDER BOARD (KITCHEN DISPLAY SYSTEM - KDS) */}
+      {/* LIVE KITCHEN KDS */}
       {activeNav === 'kds' && (
-        <div className="space-y-6 animate-in fade-in duration-150">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-100 shadow-card">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-display font-black text-xl text-slate-900">
-                  Kitchen Display System (KDS)
-                </h2>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-              </div>
-              <p className="text-xs text-slate-500">
-                Move orders through live prep stages to coordinate with arriving riders
+              <h2 className="text-xl font-bold text-ink">Active kitchen display queue</h2>
+              <p className="text-xs sm:text-sm text-ink-muted">
+                Review quantities and customer prep notes before advancing each order stage.
               </p>
             </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => showToast('Kitchen pipeline synced.')}
-                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
-                title="Refresh KDS"
-              >
-                <RefreshCw className="w-4 h-4" />
-              </button>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-brand-50 border border-brand-200 text-brand-800 font-semibold tabular-nums">
+                Incoming: {kdsIncoming.length}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-semibold tabular-nums">
+                Preparing: {kdsCooking.length}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold tabular-nums">
+                Ready: {kdsReady.length}
+              </span>
             </div>
           </div>
 
-          {/* 4 Kanban Columns */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
-            {/* Column 1: New / Confirmed */}
-            <div className="bg-slate-100/70 p-4 rounded-3xl border border-slate-200/60 space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-brand-500" />
-                  <h4 className="font-display font-black text-xs uppercase tracking-wider text-slate-800">
-                    1. New Incoming
-                  </h4>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-brand-100 text-brand-800 text-xs font-black">
-                  {newOrders.length}
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {newOrders.length === 0 ? (
-                  <p className="text-center py-8 text-xs text-slate-400 italic">No new incoming orders</p>
-                ) : (
-                  newOrders.map((o) => (
-                    <div
-                      key={o.id}
-                      className="bg-white rounded-2xl p-4 border border-slate-200 shadow-card hover:shadow-card-hover transition-all space-y-3 group"
-                    >
-                      <div className="flex items-center justify-between">
-                        <strong className="font-mono text-xs text-brand-600 font-bold">#{o.id}</strong>
-                        <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                          Placed {o.placedAt}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h5 className="font-bold text-xs text-slate-900">{o.customerName}</h5>
-                        <p className="text-[11px] text-slate-500">{o.deliveryArea}</p>
-                      </div>
-
-                      <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-xs space-y-1">
-                        {o.items.map((i) => (
-                          <div key={i.id} className="flex justify-between text-slate-700">
-                            <span>
-                              <strong>{i.quantity}x</strong> {i.menuItem.name}
-                            </span>
-                            <span className="font-semibold">৳{i.itemTotal}</span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {o.deliveryInstructions && (
-                        <p className="text-[10px] text-amber-700 bg-amber-50/70 p-2 rounded-lg border border-amber-100">
-                          ⚠️ {o.deliveryInstructions}
-                        </p>
-                      )}
-
-                      <div className="pt-1 flex items-center gap-2">
-                        <button
-                          onClick={() => setSelectedOrderDetails(o)}
-                          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs"
-                          title="View Details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            updateOrderStatus(o.id, 'PREPARING');
-                            showToast(`Order #${o.id} accepted! Kitchen notified.`, 'success');
-                          }}
-                          className="flex-1 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-all shadow-xs"
-                        >
-                          Accept Order →
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
+          {activeKitchenOrders.length === 0 ? (
+            <div className="rounded-2xl border border-border bg-surface-50 p-10 text-center space-y-2">
+              <CheckCircle2 className="w-8 h-8 text-emerald-700 mx-auto" />
+              <p className="text-base font-bold text-ink">Kitchen queue cleared</p>
+              <p className="text-xs text-ink-muted">
+                New customer orders placed for {partnerRestaurant.name} will appear here immediately.
+              </p>
             </div>
-
-            {/* Column 2: Preparing In Kitchen */}
-            <div className="bg-amber-50/50 p-4 rounded-3xl border border-amber-200/60 space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-amber-200">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
-                  <h4 className="font-display font-black text-xs uppercase tracking-wider text-amber-900">
-                    2. In Cooking
-                  </h4>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 text-xs font-black">
-                  {preparingOrders.length}
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {preparingOrders.length === 0 ? (
-                  <p className="text-center py-8 text-xs text-amber-700/60 italic">No dishes in prep</p>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+              {/* Column 1: Incoming */}
+              <section className="space-y-3">
+                <h3 className="text-sm font-bold text-ink flex items-center justify-between px-1">
+                  <span>1. Incoming tickets</span>
+                  <span className="font-mono text-xs text-ink-muted tabular-nums">{kdsIncoming.length}</span>
+                </h3>
+                {kdsIncoming.length === 0 ? (
+                  <p className="text-xs text-ink-subtle p-4 rounded-xl border border-border bg-surface-50">No new tickets waiting.</p>
                 ) : (
-                  preparingOrders.map((o) => (
-                    <div
-                      key={o.id}
-                      className="bg-white rounded-2xl p-4 border border-amber-200 shadow-card hover:shadow-card-hover transition-all space-y-3"
-                    >
-                      <div className="flex items-center justify-between">
-                        <strong className="font-mono text-xs text-brand-600">#{o.id}</strong>
-                        <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md flex items-center gap-1">
-                          <Flame className="w-3 h-3 text-amber-600" />
-                          Cooking (14m)
-                        </span>
-                      </div>
-
-                      <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-xs space-y-1">
-                        {o.items.map((i) => (
-                          <div key={i.id} className="flex justify-between text-slate-800">
-                            <span>
-                              <strong>{i.quantity}x</strong> {i.menuItem.name}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                        <Bike className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Rider: {o.riderName || 'Dhaka Courier arriving'}</span>
-                      </div>
-
-                      <div className="pt-1 flex items-center gap-2">
-                        <button
-                          onClick={() => setSelectedOrderDetails(o)}
-                          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs"
-                          title="View Details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            updateOrderStatus(o.id, 'PICKED_UP');
-                            showToast(`Order #${o.id} packed and marked ready for pickup!`, 'success');
-                          }}
-                          className="flex-1 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs"
-                        >
-                          Mark Ready ✓
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                  <div className="space-y-3">{kdsIncoming.map(renderTicketCard)}</div>
                 )}
-              </div>
-            </div>
+              </section>
 
-            {/* Column 3: Ready For Pickup */}
-            <div className="bg-blue-50/50 p-4 rounded-3xl border border-blue-200/60 space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-blue-200">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                  <h4 className="font-display font-black text-xs uppercase tracking-wider text-blue-900">
-                    3. Ready For Rider
-                  </h4>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-blue-200 text-blue-900 text-xs font-black">
-                  {readyOrders.length}
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {readyOrders.length === 0 ? (
-                  <p className="text-center py-8 text-xs text-blue-700/60 italic">No packed bags waiting</p>
+              {/* Column 2: Preparing */}
+              <section className="space-y-3">
+                <h3 className="text-sm font-bold text-ink flex items-center justify-between px-1">
+                  <span>2. On the line</span>
+                  <span className="font-mono text-xs text-ink-muted tabular-nums">{kdsCooking.length}</span>
+                </h3>
+                {kdsCooking.length === 0 ? (
+                  <p className="text-xs text-ink-subtle p-4 rounded-xl border border-border bg-surface-50">No orders currently cooking.</p>
                 ) : (
-                  readyOrders.map((o) => (
-                    <div
-                      key={o.id}
-                      className="bg-white rounded-2xl p-4 border border-blue-200 shadow-card hover:shadow-card-hover transition-all space-y-3"
-                    >
-                      <div className="flex items-center justify-between">
-                        <strong className="font-mono text-xs text-brand-600">#{o.id}</strong>
-                        <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
-                          Thermal Bag Packed
-                        </span>
-                      </div>
-
-                      <div className="text-xs text-slate-800">
-                        <h5 className="font-bold">{o.customerName}</h5>
-                        <p className="text-[11px] text-slate-400">Total: ৳{o.total}</p>
-                      </div>
-
-                      <div className="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200 text-xs flex items-center justify-between">
-                        <div>
-                          <strong className="text-emerald-900 block text-[11px]">{o.riderName || 'Rider Arrived'}</strong>
-                          <span className="text-[10px] text-emerald-700">Waiting at pickup desk</span>
-                        </div>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      </div>
-
-                      <div className="pt-1 flex items-center gap-2">
-                        <button
-                          onClick={() => setSelectedOrderDetails(o)}
-                          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs"
-                          title="View Details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            updateOrderStatus(o.id, 'ON_THE_WAY');
-                            showToast(`Order #${o.id} handed over to rider!`, 'success');
-                          }}
-                          className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs"
-                        >
-                          Handover Rider →
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                  <div className="space-y-3">{kdsCooking.map(renderTicketCard)}</div>
                 )}
-              </div>
-            </div>
+              </section>
 
-            {/* Column 4: Picked Up / En Route */}
-            <div className="bg-emerald-50/50 p-4 rounded-3xl border border-emerald-200/60 space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <h4 className="font-display font-black text-xs uppercase tracking-wider text-emerald-900">
-                    4. En Route
-                  </h4>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900 text-xs font-black">
-                  {transitOrders.length}
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {transitOrders.length === 0 ? (
-                  <p className="text-center py-8 text-xs text-emerald-700/60 italic">No orders in transit</p>
+              {/* Column 3: Ready */}
+              <section className="space-y-3">
+                <h3 className="text-sm font-bold text-ink flex items-center justify-between px-1">
+                  <span>3. Ready for courier</span>
+                  <span className="font-mono text-xs text-ink-muted tabular-nums">{kdsReady.length}</span>
+                </h3>
+                {kdsReady.length === 0 ? (
+                  <p className="text-xs text-ink-subtle p-4 rounded-xl border border-border bg-surface-50">No parcels awaiting pickup.</p>
                 ) : (
-                  transitOrders.map((o) => (
-                    <div
-                      key={o.id}
-                      className="bg-white rounded-2xl p-4 border border-emerald-200 shadow-card hover:shadow-card-hover transition-all space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <strong className="font-mono text-xs text-brand-600">#{o.id}</strong>
-                        <StatusBadge status="ON_THE_WAY" size="sm" pulse />
-                      </div>
-
-                      <div>
-                        <h5 className="font-bold text-xs text-slate-900">{o.customerName}</h5>
-                        <p className="text-[11px] text-slate-500">Destination: {o.deliveryArea}</p>
-                      </div>
-
-                      <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                        <Bike className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Courier: {o.riderName}</span>
-                      </div>
-
-                      <button
-                        onClick={() => setSelectedOrderDetails(o)}
-                        className="w-full py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold"
-                      >
-                        View Details
-                      </button>
-                    </div>
-                  ))
+                  <div className="space-y-3">{kdsReady.map(renderTicketCard)}</div>
                 )}
-              </div>
+              </section>
             </div>
+          )}
+        </div>
+      )}
+
+      {/* KITCHEN OVERVIEW */}
+      {activeNav === 'overview' && (
+        <div className="space-y-6">
+          <h2 className="text-xl font-bold text-ink">{partnerRestaurant.name} summary</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard title="Active KDS tickets" value={activeKitchenOrders.length} icon={<Flame className="w-4 h-4" />} onClick={() => setActiveNav('kds')} />
+            <StatCard title="Total kitchen orders" value={kitchenOrders.length} icon={<ClipboardList className="w-4 h-4" />} onClick={() => setActiveNav('orders')} />
+            <StatCard title="Low / out of stock" value={partnerInventory.filter((i) => i.status !== 'IN_STOCK').length} icon={<Package className="w-4 h-4" />} accent="amber" onClick={() => setActiveNav('inventory')} />
+            <StatCard title="Dine-in bookings" value={partnerReservations.length} icon={<Calendar className="w-4 h-4" />} accent="emerald" onClick={() => setActiveNav('reservations')} />
           </div>
         </div>
       )}
 
-      {/* 3. MENU MANAGEMENT */}
+      {/* FULL ORDER LOG */}
+      {activeNav === 'orders' && (
+        <div className="space-y-4">
+          <h2 className="text-xl font-bold text-ink">Kitchen order log</h2>
+          <DataTable
+            columns={[
+              { header: 'Order ID', accessor: (o) => <span className="font-mono text-xs font-bold">#{o.id}</span> },
+              { header: 'Items', accessor: (o) => o.items.map((i) => `${i.quantity}x ${i.menuItem.name}`).join(', ') },
+              { header: 'Total', align: 'right', accessor: (o) => <span className="tabular-nums font-semibold">{formatBDT(o.total)}</span> },
+              { header: 'Status', accessor: (o) => <StatusBadge status={o.status} size="sm" /> },
+              {
+                header: 'Ticket',
+                align: 'right',
+                accessor: (o) => (
+                  <button type="button" onClick={() => setInspectingOrder(o)} className="min-h-[34px] px-3 py-1 rounded-lg border border-border text-xs font-semibold">
+                    Inspect
+                  </button>
+                ),
+              },
+            ]}
+            data={kitchenOrders}
+            keyExtractor={(o) => o.id}
+          />
+        </div>
+      )}
+
+      {/* MENU AVAILABILITY */}
       {activeNav === 'menu' && (
-        <div className="space-y-6 animate-in fade-in duration-150">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-slate-100 shadow-card">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display font-black text-xl text-slate-900">
-                Menu Management: {activeRest.name}
-              </h2>
-              <p className="text-xs text-slate-500">
-                Update dish pricing, photos, ingredients, and toggle instant stock availability
-              </p>
+              <h2 className="text-xl font-bold text-ink">Menu item availability</h2>
+              <p className="text-xs text-ink-muted">Pause sold-out dishes immediately so customers see accurate stock.</p>
             </div>
             <button
-              onClick={() => setIsAddFoodOpen(true)}
-              className="px-4 py-2.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs hover:shadow-brand transition-all self-start sm:self-auto"
+              type="button"
+              onClick={() => {
+                setEditingDish(undefined);
+                setIsAddFoodOpen(true);
+              }}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
-              <span>Add New Dish</span>
+              <span>Add menu item</span>
             </button>
           </div>
 
-          <FilterBar
-            searchPlaceholder="Search dishes..."
-            searchValue={menuSearch}
-            onSearchChange={setMenuSearch}
-            activeChip={selectedMenuCategory}
-            onChipSelect={setSelectedMenuCategory}
-            filterChips={['All', ...activeRest.menuCategories].map((cat) => ({
-              id: cat,
-              label: cat,
-              count: cat === 'All' ? activeRest.menuItems.length : activeRest.menuItems.filter((m) => m.category === cat).length,
-            }))}
-          />
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {activeRest.menuItems
-              .filter((item) => {
-                const matchesSearch =
-                  !menuSearch ||
-                  item.name.toLowerCase().includes(menuSearch.toLowerCase()) ||
-                  item.bengaliName.includes(menuSearch);
-                const matchesCat = selectedMenuCategory === 'All' || item.category === selectedMenuCategory;
-                return matchesSearch && matchesCat;
-              })
-              .map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-white rounded-3xl border border-slate-100 shadow-card hover:shadow-card-hover transition-all duration-200 overflow-hidden flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="relative h-44 w-full bg-slate-100 overflow-hidden">
-                      <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                      <div className="absolute top-3 left-3">
-                        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-xs text-slate-800 shadow-xs">
-                          {item.category}
-                        </span>
-                      </div>
-                      <div className="absolute bottom-3 left-3 right-3 text-white">
-                        <h4 className="font-display font-black text-sm drop-shadow-xs">{item.name}</h4>
-                        <span className="text-[11px] font-bengali opacity-90">{item.bengaliName}</span>
-                      </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {partnerRestaurant.menuItems.map((item) => {
+              const available = item.isAvailable !== false;
+              return (
+                <article key={item.id} className="rounded-2xl border border-border bg-surface-50 p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-ink truncate">{item.name}</h3>
+                      <StatusBadge status={available ? 'IN_STOCK' : 'OUT_OF_STOCK'} size="sm" />
                     </div>
-
-                    <div className="p-4 space-y-2.5">
-                      <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                        {item.description}
-                      </p>
-
-                      <div className="flex items-center justify-between pt-1">
-                        <div className="flex items-center gap-2">
-                          <strong className="font-black text-base text-slate-900">৳{item.price}</strong>
-                          {item.originalPrice && (
-                            <span className="line-through text-xs text-slate-400">৳{item.originalPrice}</span>
-                          )}
-                        </div>
-
-                        {/* Instant In-Stock Switch */}
-                        <button
-                          onClick={() => toggleMenuItemAvailability(activeRest.id, item.id)}
-                          className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors ${
-                            item.isAvailable !== false
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                          }`}
-                        >
-                          {item.isAvailable !== false ? 'Available' : 'Unavailable'}
-                        </button>
-                      </div>
-                    </div>
+                    <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                      {item.category} · {formatBDT(item.price)}
+                    </p>
                   </div>
-
-                  <div className="p-4 pt-0 border-t border-slate-50 flex items-center justify-end gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
+                      type="button"
                       onClick={() => {
-                        setConfirmDialog({
-                          isOpen: true,
-                          title: `Delete ${item.name}?`,
-                          description: `Are you sure you want to permanently remove this dish from ${activeRest.name}?`,
-                          confirmText: 'Delete Dish',
-                          isDestructive: true,
-                          onConfirm: () => {
-                            deleteMenuItem(activeRest.id, item.id);
-                            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-                          },
-                        });
+                        setEditingDish(item);
+                        setIsAddFoodOpen(true);
                       }}
-                      className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                      title="Delete Dish"
+                      className="min-h-[36px] px-2.5 py-1 rounded-lg border border-border text-xs font-semibold"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      Edit
                     </button>
-                  </div>
-                </div>
-              ))}
-          </div>
-        </div>
-      )}
-
-      {/* 4. INVENTORY & STOCK TRACKING */}
-      {activeNav === 'inventory' && (
-        <div className="space-y-6 animate-in fade-in duration-150">
-          <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-card">
-            <h2 className="font-display font-black text-xl text-slate-900">Kitchen Pantry & Ingredient Stock</h2>
-            <p className="text-xs text-slate-500">Live portion counts and automated low-stock warnings</p>
-          </div>
-
-          <DataTable
-            data={inventory}
-            keyExtractor={(i) => i.id}
-            columns={[
-              {
-                header: 'Item / Dish',
-                accessor: (i) => (
-                  <div>
-                    <strong className="font-bold text-slate-900 text-xs sm:text-sm">{i.foodName}</strong>
-                    <p className="text-[11px] text-slate-400 font-bengali">{i.bengaliName}</p>
-                  </div>
-                ),
-              },
-              {
-                header: 'Category',
-                accessor: (i) => <span className="text-slate-600 font-medium">{i.category}</span>,
-              },
-              {
-                header: 'Stock Count',
-                accessor: (i) => (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      value={i.currentStock}
-                      onChange={(e) => updateInventoryStock(i.id, Number(e.target.value))}
-                      className="w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-800"
-                    />
-                    <span className="text-xs text-slate-500">{i.unit}</span>
-                  </div>
-                ),
-              },
-              {
-                header: 'Status',
-                accessor: (i) => <StatusBadge status={i.status} size="sm" />,
-              },
-              {
-                header: 'Last Restocked',
-                accessor: (i) => <span className="text-xs text-slate-400">{i.lastRestocked}</span>,
-              },
-            ]}
-          />
-        </div>
-      )}
-
-      {/* 5. TABLE RESERVATIONS */}
-      {activeNav === 'reservations' && (
-        <div className="space-y-6 animate-in fade-in duration-150">
-          <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-card">
-            <h2 className="font-display font-black text-xl text-slate-900">Dine-in Reservations</h2>
-            <p className="text-xs text-slate-500">Table booking schedule for {activeRest.name}</p>
-          </div>
-
-          <DataTable
-            data={reservations.filter((r) => r.restaurantId === activeRest.id || r.restaurantName.includes(activeRest.name))}
-            keyExtractor={(r) => r.id}
-            emptyMessage="No reservations booked yet"
-            emptySubtext="New guest table bookings will appear here."
-            columns={[
-              {
-                header: 'Pass ID',
-                accessor: (r) => <strong className="font-mono text-slate-900">#{r.id}</strong>,
-              },
-              {
-                header: 'Guest Name',
-                accessor: (r) => (
-                  <div>
-                    <strong className="text-slate-800">{r.guestName}</strong>
-                    <p className="text-[11px] text-slate-400">{r.guestPhone}</p>
-                  </div>
-                ),
-              },
-              {
-                header: 'Date & Time',
-                accessor: (r) => (
-                  <div>
-                    <span className="font-semibold text-slate-800">{r.date}</span>
-                    <p className="text-[11px] text-brand-600 font-bold">{r.time}</p>
-                  </div>
-                ),
-              },
-              {
-                header: 'Party Size',
-                accessor: (r) => <span className="font-bold text-slate-800">{r.guests} Guests</span>,
-              },
-              {
-                header: 'Seating',
-                accessor: (r) => <span className="text-xs text-slate-600">{r.seating}</span>,
-              },
-              {
-                header: 'Status',
-                accessor: (r) => <StatusBadge status={r.status} size="sm" />,
-              },
-            ]}
-          />
-        </div>
-      )}
-
-      {/* 6. CUSTOMER REVIEWS & REPLIES */}
-      {activeNav === 'reviews' && (
-        <div className="space-y-6 animate-in fade-in duration-150">
-          <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-card">
-            <h2 className="font-display font-black text-xl text-slate-900">Customer Feedback & Reviews</h2>
-            <p className="text-xs text-slate-500">
-              Read verified customer reviews and post official restaurant replies.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            {activeRest.reviews.length === 0 ? (
-              <div className="bg-white rounded-3xl p-12 text-center text-slate-400">
-                No customer reviews yet for this branch.
-              </div>
-            ) : (
-              activeRest.reviews.map((rev) => (
-                <div
-                  key={rev.id}
-                  className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-card space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-bold text-slate-900 text-sm">{rev.userName}</h4>
-                      <p className="text-[11px] text-slate-400">{rev.date}</p>
-                    </div>
-                    <div className="flex items-center gap-1 text-amber-500">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-3.5 h-3.5 ${
-                            i < rev.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
-                    "{rev.comment}"
-                  </p>
-
-                  {/* Existing Reply if any */}
-                  {rev.reply && (
-                    <div className="bg-brand-50/70 p-3 rounded-xl border border-brand-100 text-xs text-brand-900 space-y-1">
-                      <strong>Owner Response:</strong>
-                      <p className="text-brand-800">{rev.reply}</p>
-                    </div>
-                  )}
-
-                  <div className="pt-1 flex items-center justify-end">
                     <button
-                      onClick={() =>
-                        setActiveReplyReview({
-                          id: rev.id,
-                          name: rev.userName,
-                          comment: rev.comment,
-                        })
-                      }
-                      className="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-all"
+                      type="button"
+                      onClick={() => toggleMenuItemAvailability(partnerRestaurant.id, item.id)}
+                      className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border ${
+                        available
+                          ? 'bg-red-50 border-red-200 text-red-700'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      }`}
                     >
-                      {rev.reply ? 'Edit Reply' : 'Reply as Restaurant'}
+                      {available ? 'Mark sold out' : 'Restore'}
                     </button>
                   </div>
-                </div>
-              ))
-            )}
+                </article>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* 7. OUTLET PROFILE & LIVE CUSTOMER APP PREVIEW */}
-      {activeNav === 'profile' && (
-        <div className="space-y-6 animate-in fade-in duration-150">
-          <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-card">
-            <h2 className="font-display font-black text-xl text-slate-900">Outlet Profile & Live Preview</h2>
-            <p className="text-xs text-slate-500">
-              Preview how {activeRest.name} appears to foodies on the KHABAR Customer App
+      {/* INVENTORY / PANTRY STOCK (Clearly separated from Active Orders) */}
+      {activeNav === 'inventory' && (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-xl font-bold text-ink">Kitchen stock controls</h2>
+            <p className="text-xs sm:text-sm text-ink-muted">
+              Manage prep ingredient levels independently from active kitchen orders.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left: Edit Info */}
-            <div className="lg:col-span-6 bg-white rounded-3xl p-6 border border-slate-100 shadow-card space-y-4">
-              <h3 className="font-display font-black text-lg text-slate-900">Restaurant Information</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {partnerInventory.map((inv) => (
+              <article key={inv.id} className="rounded-2xl border border-border bg-surface-50 p-4 flex items-center justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-ink truncate">{inv.foodName}</h3>
+                    <StatusBadge status={inv.status} size="sm" />
+                  </div>
+                  <p className="text-xs text-ink-muted tabular-nums">
+                    Remaining: <strong className="text-ink">{inv.currentStock} {inv.unit}</strong> (alert ≤ {inv.lowStockThreshold})
+                  </p>
+                </div>
 
-              <div className="space-y-3 text-xs">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Outlet Name</label>
-                  <input
-                    type="text"
-                    defaultValue={activeRest.name}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-800 font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Bengali Name</label>
-                  <input
-                    type="text"
-                    defaultValue={activeRest.bengaliName}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-800 font-bengali"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Address</label>
-                  <input
-                    type="text"
-                    defaultValue={activeRest.address}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-800"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Opening Hours</label>
-                  <input
-                    type="text"
-                    defaultValue={activeRest.openingHours}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-800"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Cuisines</label>
-                  <input
-                    type="text"
-                    defaultValue={activeRest.cuisine.join(', ')}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-800"
-                  />
-                </div>
-                <div className="pt-2">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
-                    onClick={() => showToast('Restaurant profile saved!', 'success')}
-                    className="w-full py-2.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold transition-all shadow-xs"
+                    type="button"
+                    aria-label={`Decrease ${inv.foodName} stock`}
+                    onClick={() => updateInventoryStock(inv.id, Math.max(0, inv.currentStock - 1))}
+                    className="w-9 h-9 rounded-lg border border-border flex items-center justify-center hover:bg-surface-100"
                   >
-                    Save Changes
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateInventoryStock(inv.id, inv.currentStock + 10)}
+                    className="min-h-[36px] px-3 py-1 rounded-lg bg-ink text-surface-50 text-xs font-semibold"
+                  >
+                    +10
                   </button>
                 </div>
-              </div>
-            </div>
-
-            {/* Right: Live Customer Card Simulation */}
-            <div className="lg:col-span-6 space-y-4">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-brand-600" />
-                <h4 className="font-display font-black text-sm text-slate-800">
-                  Live Customer Experience Preview
-                </h4>
-              </div>
-
-              <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xl overflow-hidden">
-                <div className="relative h-48 w-full bg-slate-100">
-                  <img src={activeRest.coverImage} alt={activeRest.name} className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                  <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                    <span className="px-2.5 py-1 rounded-full bg-white/95 text-slate-900 text-xs font-bold shadow-xs">
-                      ★ {activeRest.rating}
-                    </span>
-                  </div>
-                  <div className="absolute bottom-3 left-4 flex items-center gap-3 text-white">
-                    <img
-                      src={activeRest.logo}
-                      alt={activeRest.name}
-                      className="w-12 h-12 rounded-xl object-cover border-2 border-white shadow-xs"
-                    />
-                    <div>
-                      <h4 className="font-display font-black text-lg drop-shadow-xs">{activeRest.name}</h4>
-                      <p className="text-xs opacity-90">{activeRest.cuisine.join(' • ')}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-4 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-slate-600">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      {activeRest.deliveryTime}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Bike className="w-3.5 h-3.5 text-slate-400" />
-                      Delivery: ৳{activeRest.deliveryFee}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                      {activeRest.distance}
-                    </span>
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-100">
-                    <h5 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">
-                      Menu Preview
-                    </h5>
-                    <div className="space-y-2">
-                      {activeRest.menuItems.slice(0, 3).map((item) => (
-                        <div key={item.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 text-xs">
-                          <span className="font-bold text-slate-800">{item.name}</span>
-                          <strong className="text-slate-900">৳{item.price}</strong>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+              </article>
+            ))}
           </div>
         </div>
       )}
 
-      {/* MODALS */}
+      {/* RESERVATIONS (Distinct section) */}
+      {activeNav === 'reservations' && (
+        <div className="space-y-4">
+          <h2 className="text-xl font-bold text-ink">Dining table reservations</h2>
+          {partnerReservations.length === 0 ? (
+            <p className="text-sm text-ink-muted p-6 rounded-2xl border border-border bg-surface-50">
+              No table reservations scheduled for {partnerRestaurant.name} yet.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {partnerReservations.map((res) => (
+                <article key={res.id} className="rounded-2xl border border-border bg-surface-50 p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-bold">#{res.id}</span>
+                    <StatusBadge status={res.status} size="sm" />
+                  </div>
+                  <p className="text-sm font-bold text-ink">{res.guestName} · {res.guests} guests</p>
+                  <p className="text-xs text-ink-muted tabular-nums">{res.date} at {res.time} · {res.seating}</p>
+                  {res.specialRequest && <p className="text-xs text-amber-900 bg-amber-50 px-2.5 py-1.5 rounded-lg">{res.specialRequest}</p>}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* REVIEWS */}
+      {activeNav === 'reviews' && (
+        <div className="space-y-4">
+          <h2 className="text-xl font-bold text-ink">Customer reviews</h2>
+          <div className="space-y-3">
+            {partnerRestaurant.reviews.map((rev) => (
+              <article key={rev.id} className="rounded-2xl border border-border bg-surface-50 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-bold text-ink">{rev.userName} · {rev.rating}/5</p>
+                  <span className="text-xs text-ink-muted">{rev.date}</span>
+                </div>
+                <p className="text-sm text-ink-muted">{rev.comment}</p>
+                {rev.reply ? (
+                  <p className="text-xs text-ink bg-surface-warm border border-border rounded-xl p-3">
+                    <strong>Kitchen reply:</strong> {rev.reply}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setReplyTarget({ id: rev.id, customerName: rev.userName, comment: rev.comment })}
+                    className="min-h-[36px] px-3 py-1 rounded-lg border border-border text-xs font-semibold"
+                  >
+                    Reply
+                  </button>
+                )}
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ANALYTICS */}
+      {activeNav === 'analytics' && (
+        <div className="space-y-4">
+          <h2 className="text-xl font-bold text-ink">Sales summary</h2>
+          <ChartCard
+            title="Popular menu revenue share (Demo baseline)"
+            data={partnerRestaurant.menuItems.slice(0, 5).map((item, idx) => ({
+              label: item.name,
+              value: item.price * Math.max(4, 14 - idx * 2),
+            }))}
+            valuePrefix="৳"
+          />
+        </div>
+      )}
+
+      {/* SETTINGS */}
+      {activeNav === 'settings' && (
+        <div className="rounded-2xl border border-border bg-surface-50 p-5 space-y-3 max-w-xl">
+          <h2 className="text-base font-bold text-ink">Kitchen operational settings (Demo)</h2>
+          <p className="text-sm text-ink-muted">Address: {partnerRestaurant.address}</p>
+          <p className="text-sm text-ink-muted">Standard prep & delivery window: {partnerRestaurant.deliveryTime}</p>
+          <p className="text-sm text-ink-muted tabular-nums">Minimum basket: {formatBDT(partnerRestaurant.minimumOrder)}</p>
+        </div>
+      )}
+
+      {/* Modals */}
       <OrderDetailsModal
-        order={selectedOrderDetails}
-        onClose={() => setSelectedOrderDetails(null)}
-        onAdvanceStatus={(orderId) => {
-          const current = orders.find((o) => o.id === orderId);
-          if (current) {
-            const nextStatus: OrderRecord['status'] =
-              current.status === 'PLACED' || current.status === 'CONFIRMED'
-                ? 'PREPARING'
-                : current.status === 'PREPARING'
-                ? 'PICKED_UP'
-                : 'ON_THE_WAY';
-            updateOrderStatus(orderId, nextStatus);
-            showToast(`Advanced Order #${orderId} to ${nextStatus}`, 'success');
-          }
+        order={inspectingOrder}
+        onClose={() => setInspectingOrder(null)}
+        onAdvanceStatus={(id) => {
+          const ord = orders.find((x) => x.id === id);
+          if (ord) handleAdvanceTicket(ord);
         }}
       />
-
       <AddFoodModal
         isOpen={isAddFoodOpen}
         onClose={() => setIsAddFoodOpen(false)}
-        restaurantId={activeRest.id}
-        restaurantName={activeRest.name}
-        onSubmit={(dish) => addMenuItem(activeRest.id, dish)}
+        restaurantId={partnerRestaurant.id}
+        restaurantName={partnerRestaurant.name}
+        initialItem={editingDish}
+        onSubmit={(item) => {
+          if (editingDish) {
+            updateMenuItem(partnerRestaurant.id, editingDish.id, item);
+          } else {
+            addMenuItem(partnerRestaurant.id, item);
+          }
+        }}
       />
-
-      <ReplyReviewModal
-        isOpen={!!activeReplyReview}
-        onClose={() => setActiveReplyReview(null)}
-        reviewId={activeReplyReview?.id || ''}
-        customerName={activeReplyReview?.name || ''}
-        comment={activeReplyReview?.comment || ''}
-        onReply={(revId, text) => replyToReview(activeRest.id, revId, text)}
-      />
-
-      <ConfirmationDialog
-        isOpen={confirmDialog.isOpen}
-        title={confirmDialog.title}
-        description={confirmDialog.description}
-        confirmText={confirmDialog.confirmText}
-        isDestructive={confirmDialog.isDestructive}
-        onConfirm={confirmDialog.onConfirm}
-        onCancel={() => setConfirmDialog((prev) => ({ ...prev, isOpen: false }))}
-      />
+      {replyTarget && (
+        <ReplyReviewModal
+          isOpen={Boolean(replyTarget)}
+          onClose={() => setReplyTarget(null)}
+          reviewId={replyTarget.id}
+          customerName={replyTarget.customerName}
+          comment={replyTarget.comment}
+          onReply={(rid, txt) => replyToReview(partnerRestaurant.id, rid, txt)}
+        />
+      )}
+      {rejectOrderTarget && (
+        <ConfirmationDialog
+          isOpen={Boolean(rejectOrderTarget)}
+          title={`Reject order #${rejectOrderTarget.id}?`}
+          description="Cancelling a kitchen ticket notifies the customer in this demo session."
+          confirmText="Reject order"
+          isDestructive
+          onConfirm={() => {
+            cancelOrder(rejectOrderTarget.id);
+            setRejectOrderTarget(null);
+          }}
+          onCancel={() => setRejectOrderTarget(null)}
+        />
+      )}
     </AppShell>
   );
 };

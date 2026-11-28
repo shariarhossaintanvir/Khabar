@@ -37,34 +37,35 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   return (
     <div className={`space-y-3 ${className}`}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        {/* Search input */}
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
-            type="text"
+            type="search"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 shadow-2xs transition-all"
+            aria-label={searchPlaceholder}
+            className="w-full min-h-[42px] pl-10 pr-9 rounded-xl border border-border bg-surface-50 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-brand-600"
           />
           {searchValue && (
             <button
+              type="button"
               onClick={() => onSearchChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              aria-label="Clear search"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-ink-muted hover:text-ink absolute right-1.5 top-1/2 -translate-y-1/2"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
 
-        {/* Right Action / Addons */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           {children}
-
           {actionButton && (
             <button
+              type="button"
               onClick={actionButton.onClick}
-              className="px-4 py-2.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-xs hover:shadow-brand transition-all active:scale-95 shrink-0"
+              className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-brand-600 text-white text-xs sm:text-sm font-semibold hover:bg-brand-700 transition-colors"
             >
               {actionButton.icon}
               <span>{actionButton.label}</span>
@@ -73,26 +74,26 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </div>
       </div>
 
-      {/* Filter chips horizontal list */}
       {filterChips && filterChips.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1 pt-0.5">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           {filterChips.map((chip) => {
-            const isActive = activeChip === chip.id;
+            const active = activeChip === chip.id;
             return (
               <button
                 key={chip.id}
+                type="button"
                 onClick={() => onChipSelect?.(chip.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                  isActive
-                    ? 'bg-slate-900 text-white shadow-2xs'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+                  active
+                    ? 'bg-ink text-surface-50 border-ink'
+                    : 'bg-surface-50 text-ink-muted border-border hover:text-ink hover:border-border-strong'
                 }`}
               >
                 <span>{chip.label}</span>
                 {chip.count !== undefined && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                    className={`font-mono text-[11px] px-1.5 py-0.5 rounded tabular-nums ${
+                      active ? 'bg-surface-50/15 text-surface-50' : 'bg-surface-100 text-ink-muted'
                     }`}
                   >
                     {chip.count}

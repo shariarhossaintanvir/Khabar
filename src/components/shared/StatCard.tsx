@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingUp, TrendingDown } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 
 interface StatCardProps {
   title: string;
@@ -22,119 +22,60 @@ export const StatCard: React.FC<StatCardProps> = ({
   value,
   icon,
   trend,
-  sparkline,
   subtext,
   accent = 'brand',
   className = '',
   onClick,
 }) => {
-  const accentColors = {
-    brand: {
-      iconBg: 'bg-brand-50 text-brand-600 border-brand-100',
-      spark: '#ff4d2e',
-    },
-    emerald: {
-      iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-      spark: '#10b981',
-    },
-    blue: {
-      iconBg: 'bg-blue-50 text-blue-600 border-blue-100',
-      spark: '#3b82f6',
-    },
-    amber: {
-      iconBg: 'bg-amber-50 text-amber-600 border-amber-100',
-      spark: '#f59e0b',
-    },
-    purple: {
-      iconBg: 'bg-purple-50 text-purple-600 border-purple-100',
-      spark: '#8b5cf6',
-    },
-  }[accent];
+  const iconTone =
+    accent === 'emerald'
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      : accent === 'amber'
+      ? 'bg-amber-50 text-amber-800 border-amber-200'
+      : accent === 'blue'
+      ? 'bg-sky-50 text-sky-700 border-sky-200'
+      : 'bg-brand-50 text-brand-700 border-brand-200';
 
-  // Generate SVG path for sparkline if provided
-  const renderSparkline = () => {
-    if (!sparkline || sparkline.length < 2) return null;
-    const min = Math.min(...sparkline);
-    const max = Math.max(...sparkline);
-    const range = max - min || 1;
-    const width = 80;
-    const height = 28;
-
-    const points = sparkline.map((val, idx) => {
-      const x = (idx / (sparkline.length - 1)) * width;
-      const y = height - ((val - min) / range) * (height - 6) - 3;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-
-    return (
-      <svg
-        className="overflow-visible w-20 h-7 shrink-0 opacity-80"
-        viewBox={`0 0 ${width} ${height}`}
-      >
-        <polyline
-          fill="none"
-          stroke={accentColors.spark}
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          points={points.join(' ')}
-        />
-      </svg>
-    );
-  };
+  const Tag = onClick ? 'button' : 'div';
 
   return (
-    <div
+    <Tag
+      type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`relative bg-white rounded-2xl p-5 border border-slate-100 shadow-card hover:shadow-card-hover transition-all duration-200 group ${
-        onClick ? 'cursor-pointer' : ''
+      className={`w-full text-left rounded-2xl border border-border bg-surface-50 p-4 sm:p-5 flex flex-col justify-between gap-3 ${
+        onClick ? 'hover:border-border-strong transition-colors cursor-pointer' : ''
       } ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-slate-500 tracking-wide uppercase">
-            {title}
-          </p>
-          <h3 className="font-display font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-            {value}
-          </h3>
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-ink-muted truncate">{title}</p>
+          <p className="text-2xl font-bold text-ink tabular-nums mt-1">{value}</p>
         </div>
-
-        <div
-          className={`w-11 h-11 rounded-xl border flex items-center justify-center transition-transform group-hover:scale-105 ${accentColors.iconBg}`}
-        >
+        <span className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${iconTone}`}>
           {icon}
-        </div>
+        </span>
       </div>
 
-      <div className="mt-4 pt-3 border-t border-slate-50 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 flex-wrap">
+      {(trend || subtext) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
           {trend && (
             <span
-              className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                trend.isPositive
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                  : 'bg-rose-50 text-rose-700 border border-rose-200/60'
+              className={`inline-flex items-center gap-0.5 font-semibold tabular-nums ${
+                trend.isPositive ? 'text-emerald-700' : 'text-red-700'
               }`}
             >
               {trend.isPositive ? (
-                <TrendingUp className="w-3 h-3" />
+                <ArrowUpRight className="w-3.5 h-3.5" />
               ) : (
-                <TrendingDown className="w-3 h-3" />
+                <ArrowDownRight className="w-3.5 h-3.5" />
               )}
               <span>{trend.value}</span>
+              {trend.label && <span className="font-normal text-ink-muted ml-1">{trend.label}</span>}
             </span>
           )}
-
-          {subtext && (
-            <span className="text-xs text-slate-400 font-medium">
-              {subtext}
-            </span>
-          )}
+          {subtext && <span className="text-ink-subtle truncate">{subtext}</span>}
         </div>
-
-        {renderSparkline()}
-      </div>
-    </div>
+      )}
+    </Tag>
   );
 };

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Minus, Check, Flame, MessageSquare, Sparkles } from 'lucide-react';
+import { X, Plus, Minus, Check, Flame, MessageSquare } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
 import { AddOnOption } from '../../data/khabarData';
+import { FoodImage } from '../common/FoodImage';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export const FoodDetailModal: React.FC = () => {
-  const { inspectingFood, closeFoodModal, addToCart, formatBDT } = useKhabar();
+  const { inspectingFood, closeFoodModal, addToCart, formatBDT, language, t } = useKhabar();
 
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState<string>('Regular');
@@ -12,6 +14,9 @@ export const FoodDetailModal: React.FC = () => {
   const [selectedSauces, setSelectedSauces] = useState<string[]>([]);
   const [selectedAddOns, setSelectedAddOns] = useState<AddOnOption[]>([]);
   const [instructions, setInstructions] = useState('');
+
+  const dialogRef = useDialogA11y(!!inspectingFood, closeFoodModal);
+  const isBn = language === 'bn';
 
   useEffect(() => {
     if (inspectingFood) {
@@ -52,264 +57,291 @@ export const FoodDetailModal: React.FC = () => {
       item,
       restaurant,
       quantity,
-      selectedSize,
+      item.sizes?.length ? selectedSize : undefined,
       selectedSauces,
       selectedAddOns,
       instructions
     );
   };
 
-  // Fallback add-ons if none specified
-  const effectiveAddOns = item.addOns && item.addOns.length > 0
-    ? item.addOns
-    : [
+  const effectiveAddOns =
+    item.addOns && item.addOns.length > 0
+      ? item.addOns
+      : [
         { id: 'cheese', name: 'Extra Melted Cheese', price: 30 },
         { id: 'extra-meat', name: 'Extra Patty / Meat Portion', price: 80 },
         { id: 'fries', name: 'Crispy French Fries Side', price: 60 },
       ];
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      {/* Mobile Bottom Sheet & Desktop Modal */}
-      <div className="relative w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] border border-slate-100 animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
-        
-        {/* Mobile drag handle */}
-        <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
+  const selectionParts: string[] = [];
+  if (item.sizes && item.sizes.length > 0) selectionParts.push(selectedSize);
+  if (selectedSauces.length > 0) selectionParts.push(`${selectedSauces.length} ${isBn ? 'সস' : 'sauce'}`);
+  if (selectedAddOns.length > 0) selectionParts.push(`+${selectedAddOns.length} ${isBn ? 'টপিং' : 'add-on'}`);
 
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-charcoal-900/55 backdrop-blur-xs"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) closeFoodModal();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="food-modal-title"
+        tabIndex={-1}
+        className="relative w-full max-w-lg bg-surface-50 rounded-t-2xl sm:rounded-2xl shadow-modal overflow-hidden flex flex-col max-h-[92vh] border border-ink/10"
+      >
         {/* Close Button */}
         <button
+          type="button"
           onClick={closeFoodModal}
-          className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/95 backdrop-blur-md shadow-md hover:bg-white text-slate-700 flex items-center justify-center transition-transform active:scale-95 focus:outline-none"
+          aria-label={isBn ? 'বন্ধ করুন' : 'Close dish options'}
+          className="absolute top-3 right-3 z-20 w-11 h-11 rounded-xl bg-surface-50/95 hover:bg-white text-ink border border-ink/15 flex items-center justify-center transition-colors"
         >
-          <X className="w-5 h-5" />
+          <X className="w-5 h-5 stroke-[1.75]" />
         </button>
 
-        {/* Food Image Banner */}
-        <div className="relative h-48 sm:h-60 w-full overflow-hidden bg-slate-100 shrink-0">
-          <img
-            src={item.image}
-            alt={item.name}
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-          {/* Badges on image */}
-          <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-white">
-            <span className="text-xs font-semibold bg-brand-600 px-2.5 py-1 rounded-full shadow">
-              {restaurant.name}
-            </span>
-            {item.rating && (
-              <span className="text-xs font-bold bg-white/95 text-slate-900 px-2.5 py-0.5 rounded-full shadow flex items-center gap-1">
-                ★ {item.rating}
+        {/* Scrollable Content with Sticky Selection Bar */}
+        <div className="flex-1 overflow-y-auto">
+          {/* Dish Photo */}
+          <div className="relative h-44 sm:h-52 w-full overflow-hidden bg-surface-100">
+            <FoodImage src={item.image} alt={item.name} className="w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-charcoal-900/55 via-transparent to-transparent" />
+            <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-white">
+              <span className="text-xs font-medium bg-charcoal-900/85 px-2.5 py-1 rounded-lg">
+                {isBn ? restaurant.bengaliName : restaurant.name}
               </span>
-            )}
+              {item.rating && (
+                <span className="text-xs font-medium bg-surface-50 text-ink px-2 py-0.5 rounded-md tabular-nums">
+                  {item.rating}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Scrollable Customization Content */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-          {/* Title & Description */}
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-display font-black text-xl sm:text-2xl text-slate-900 leading-tight">
-                  {item.name}
-                </h3>
-                <div className="font-bengali text-sm text-brand-600 font-semibold mt-0.5">
-                  {item.bengaliName}
+          {/* Sticky Selection Summary Strip (stays visible when scrolling options) */}
+          <div className="sticky top-0 z-10 bg-surface-50/95 backdrop-blur-sm border-b border-ink/10 px-5 py-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3
+                id="food-modal-title"
+                className={`font-display font-semibold text-base sm:text-lg text-ink truncate ${isBn ? 'font-bengali-heading' : ''
+                  }`}
+              >
+                {isBn ? item.bengaliName : item.name}
+              </h3>
+              <p className="text-xs text-ink-muted truncate">
+                {selectionParts.length > 0
+                  ? selectionParts.join(' · ')
+                  : isBn
+                    ? item.name
+                    : item.bengaliName}
+              </p>
+            </div>
+            <div className="text-right shrink-0 tabular-nums">
+              <span className="font-display font-semibold text-base sm:text-lg text-ink block">
+                {formatBDT(singlePrice)}
+              </span>
+              {item.originalPrice && sizeExtraPrice === 0 && addOnTotal === 0 && (
+                <span className="text-xs text-ink-muted line-through block">
+                  {formatBDT(item.originalPrice)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="p-5 space-y-5">
+            <div>
+              <p className="font-bengali text-xs text-brand-700 font-medium mb-1">
+                {isBn ? item.name : item.bengaliName}
+              </p>
+              <p className="text-xs sm:text-sm text-ink-light leading-relaxed">
+                {item.description}
+              </p>
+              {item.isSpicy && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md mt-2.5">
+                  <Flame className="w-3.5 h-3.5 text-amber-700 stroke-[1.75]" />
+                  <span>{isBn ? 'ঝাল স্বাদ' : 'Spicy'}</span>
+                </span>
+              )}
+            </div>
+
+            {/* 1. Size Selection */}
+            {item.sizes && item.sizes.length > 0 && (
+              <div className="border-t border-ink/10 pt-4">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h4 className="font-display font-medium text-sm text-ink">
+                    {isBn ? 'পরিমাণ / সাইজ' : 'Portion size'}
+                  </h4>
+                  <span className="text-xs text-brand-700 font-medium">
+                    {isBn ? 'আবশ্যক' : 'Required'}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {item.sizes.map((s) => {
+                    const checked = selectedSize === s.name;
+                    return (
+                      <button
+                        type="button"
+                        key={s.id}
+                        role="radio"
+                        aria-checked={checked}
+                        onClick={() => {
+                          setSelectedSize(s.name);
+                          setSizeExtraPrice(s.extraPrice);
+                        }}
+                        className={`w-full flex items-center justify-between p-3 min-h-[44px] rounded-xl border text-left transition-colors ${checked
+                          ? 'border-brand-600 bg-brand-50/60 text-ink'
+                          : 'border-ink/15 bg-surface-50 hover:border-ink/30 text-ink'
+                          }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${checked ? 'border-brand-600 bg-brand-600' : 'border-ink/30'
+                              }`}
+                          >
+                            {checked && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          </span>
+                          <span className="text-xs sm:text-sm font-medium">{s.name}</span>
+                        </div>
+                        <span className="text-xs font-medium text-ink-light tabular-nums">
+                          {s.extraPrice === 0 ? (isBn ? 'সাধারণ' : 'Included') : `+${formatBDT(s.extraPrice)}`}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="text-right shrink-0">
-                <span className="font-display font-black text-xl sm:text-2xl text-slate-900">
-                  {formatBDT(item.price)}
-                </span>
-                {item.originalPrice && (
-                  <span className="block text-xs text-slate-400 line-through">
-                    {formatBDT(item.originalPrice)}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-              {item.description}
-            </p>
-
-            {item.isSpicy && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md mt-2.5">
-                <Flame className="w-3 h-3 text-amber-600" /> Spicy Desi Flavor
-              </span>
             )}
-          </div>
 
-          {/* 1. Size Selection (if available or standard) */}
-          {item.sizes && item.sizes.length > 0 && (
-            <div className="border-t border-slate-100 pt-4">
-              <div className="flex items-center justify-between mb-2.5">
-                <h4 className="font-display font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wider">
-                  Choose Size
-                </h4>
-                <span className="text-[10px] font-semibold text-slate-400 uppercase">Required</span>
-              </div>
-              <div className="space-y-2">
-                {item.sizes.map((s) => (
-                  <label
-                    key={s.id}
-                    onClick={() => {
-                      setSelectedSize(s.name);
-                      setSizeExtraPrice(s.extraPrice);
-                    }}
-                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                      selectedSize === s.name
-                        ? 'border-brand-500 bg-brand-50/40 shadow-xs'
-                        : 'border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div
-                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                          selectedSize === s.name
-                            ? 'border-brand-600 bg-brand-600'
-                            : 'border-slate-300'
-                        }`}
+            {/* 2. Sauces */}
+            {item.sauces && item.sauces.length > 0 && (
+              <div className="border-t border-ink/10 pt-4">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h4 className="font-display font-medium text-sm text-ink">
+                    {isBn ? 'সস পছন্দ করুন' : 'Sauces'}
+                  </h4>
+                  <span className="text-xs text-ink-muted">{isBn ? 'ঐচ্ছিক' : 'Optional'}</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {item.sauces.map((sauce) => {
+                    const isChecked = selectedSauces.includes(sauce);
+                    return (
+                      <button
+                        type="button"
+                        key={sauce}
+                        aria-pressed={isChecked}
+                        onClick={() => toggleSauce(sauce)}
+                        className={`px-3 py-2.5 min-h-[42px] rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors ${isChecked
+                          ? 'border-brand-600 bg-brand-50/60 text-ink'
+                          : 'border-ink/15 bg-surface-50 text-ink-light hover:border-ink/30'
+                          }`}
                       >
-                        {selectedSize === s.name && (
-                          <div className="w-1.5 h-1.5 rounded-full bg-white" />
-                        )}
-                      </div>
-                      <span className="text-xs sm:text-sm font-semibold text-slate-900">{s.name}</span>
-                    </div>
-                    <span className="text-xs font-bold text-slate-600">
-                      {s.extraPrice === 0 ? 'Standard' : `+${formatBDT(s.extraPrice)}`}
-                    </span>
-                  </label>
-                ))}
+                        <span className="truncate">{sauce}</span>
+                        {isChecked && <Check className="w-4 h-4 text-brand-700 shrink-0 stroke-[2]" />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* 2. Sauce Selection (if available) */}
-          {item.sauces && item.sauces.length > 0 && (
-            <div className="border-t border-slate-100 pt-4">
+            {/* 3. Add-ons */}
+            <div className="border-t border-ink/10 pt-4">
               <div className="flex items-center justify-between mb-2.5">
-                <h4 className="font-display font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wider">
-                  Choose Sauce
+                <h4 className="font-display font-medium text-sm text-ink">
+                  {isBn ? 'অতিরিক্ত টপিং' : 'Add-ons'}
                 </h4>
-                <span className="text-[10px] font-semibold text-slate-400 uppercase">Optional</span>
+                <span className="text-xs text-ink-muted">{isBn ? 'ঐচ্ছিক' : 'Optional'}</span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                {item.sauces.map((sauce) => {
-                  const isChecked = selectedSauces.includes(sauce);
+
+              <div className="space-y-2">
+                {effectiveAddOns.map((addon) => {
+                  const isSelected = selectedAddOns.some((a) => a.id === addon.id);
                   return (
                     <button
                       type="button"
-                      key={sauce}
-                      onClick={() => toggleSauce(sauce)}
-                      className={`p-2.5 rounded-xl border text-left text-xs font-semibold flex items-center justify-between transition-all ${
-                        isChecked
-                          ? 'border-brand-500 bg-brand-50/50 text-brand-900'
-                          : 'border-slate-200 text-slate-700 hover:border-slate-300'
-                      }`}
+                      key={addon.id}
+                      role="checkbox"
+                      aria-checked={isSelected}
+                      onClick={() => toggleAddOn(addon)}
+                      className={`w-full flex items-center justify-between p-3 min-h-[44px] rounded-xl border text-left transition-colors ${isSelected
+                        ? 'border-brand-600 bg-brand-50/60 text-ink'
+                        : 'border-ink/15 bg-surface-50 hover:border-ink/30 text-ink'
+                        }`}
                     >
-                      <span>{sauce}</span>
-                      {isChecked && <Check className="w-3.5 h-3.5 text-brand-600 shrink-0" />}
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${isSelected ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink/30 bg-white'
+                            }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3 stroke-[2.25]" />}
+                        </span>
+                        <span className="text-xs sm:text-sm font-medium">{addon.name}</span>
+                      </div>
+                      <span className="text-xs font-medium text-ink-light tabular-nums">
+                        +{formatBDT(addon.price)}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
-          )}
 
-          {/* 3. Extra Add-ons & Toppings */}
-          <div className="border-t border-slate-100 pt-4">
-            <div className="flex items-center justify-between mb-2.5">
-              <h4 className="font-display font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wider">
-                Extra Toppings & Add-ons
-              </h4>
-              <span className="text-[10px] font-semibold text-slate-400 uppercase">Optional</span>
+            {/* 4. Kitchen Note */}
+            <div className="border-t border-ink/10 pt-4">
+              <label
+                htmlFor="food-instructions"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink mb-2"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-ink-muted stroke-[1.5]" />
+                <span>{isBn ? 'রান্নাঘরের জন্য বিশেষ নির্দেশনা' : 'Kitchen instructions'}</span>
+              </label>
+              <textarea
+                id="food-instructions"
+                rows={2}
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                placeholder={isBn ? 'যেমন: ঝাল কম দেবেন, সস আলাদা প্যাকেটে দিন' : 'e.g. Less spicy, sauce on the side'}
+                className="w-full p-3 rounded-xl border border-ink/15 bg-surface-warm focus:bg-surface-50 text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand-600 resize-none"
+              />
             </div>
-
-            <div className="space-y-2">
-              {effectiveAddOns.map((addon) => {
-                const isSelected = selectedAddOns.some((a) => a.id === addon.id);
-                return (
-                  <label
-                    key={addon.id}
-                    onClick={() => toggleAddOn(addon)}
-                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                      isSelected
-                        ? 'border-brand-500 bg-brand-50/40 shadow-xs'
-                        : 'border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors ${
-                          isSelected
-                            ? 'border-brand-600 bg-brand-600 text-white'
-                            : 'border-slate-300 bg-white'
-                        }`}
-                      >
-                        {isSelected && <Check className="w-3.5 h-3.5" />}
-                      </div>
-                      <span className="text-xs sm:text-sm font-semibold text-slate-900">
-                        {addon.name}
-                      </span>
-                    </div>
-                    <span className="text-xs font-bold text-slate-700">
-                      +{formatBDT(addon.price)}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 4. Special Instructions */}
-          <div className="border-t border-slate-100 pt-4">
-            <label className="flex items-center gap-1.5 text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">
-              <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
-              <span>Special Cooking Instructions</span>
-            </label>
-            <textarea
-              rows={2}
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-              placeholder="e.g. Less spicy, keep sauce on the side, extra tissue..."
-              className="w-full p-3 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all resize-none"
-            />
           </div>
         </div>
 
-        {/* Sticky Modal Footer CTA */}
-        <div className="p-4 sm:p-5 border-t border-slate-100 bg-white shrink-0 flex items-center gap-4">
-          {/* Quantity stepper */}
-          <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-full shrink-0 border border-slate-200">
+        {/* Sticky Footer CTA */}
+        <div className="p-4 border-t border-ink/10 bg-surface-50 shrink-0 flex items-center gap-3">
+          <div className="inline-flex items-center gap-1 bg-surface-100 p-1 rounded-xl border border-ink/10 shrink-0">
             <button
+              type="button"
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
               disabled={quantity <= 1}
-              className="w-8 h-8 rounded-full bg-white text-slate-700 disabled:opacity-40 flex items-center justify-center shadow-xs transition-transform active:scale-90"
+              aria-label={isBn ? 'পরিমাণ কমান' : 'Decrease quantity'}
+              className="w-11 h-11 rounded-lg bg-surface-50 text-ink disabled:opacity-40 flex items-center justify-center transition-colors"
             >
-              <Minus className="w-4 h-4" />
+              <Minus className="w-4 h-4 stroke-[1.75]" />
             </button>
-            <span className="w-6 text-center font-display font-black text-sm text-slate-900">
+            <span className="w-7 text-center font-medium text-sm text-ink tabular-nums">
               {quantity}
             </span>
             <button
-              onClick={() => setQuantity((q) => q + 1)}
-              className="w-8 h-8 rounded-full bg-white text-slate-700 flex items-center justify-center shadow-xs transition-transform active:scale-90"
+              type="button"
+              onClick={() => setQuantity((q) => Math.min(50, q + 1))}
+              aria-label={isBn ? 'পরিমাণ বাড়ান' : 'Increase quantity'}
+              className="w-11 h-11 rounded-lg bg-surface-50 text-ink flex items-center justify-center transition-colors"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 stroke-[1.75]" />
             </button>
           </div>
 
-          {/* Add to Cart Button */}
           <button
+            type="button"
             onClick={handleAdd}
-            className="flex-1 py-3.5 px-6 rounded-full bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-brand hover:shadow-lg transition-all flex items-center justify-between active:scale-98"
+            className="flex-1 min-h-[46px] px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm flex items-center justify-between transition-colors"
           >
-            <span>Add to Cart</span>
-            <span className="bg-white/20 px-3 py-1 rounded-full text-xs font-black">
+            <span>{t.addToCartBtn}</span>
+            <span className="tabular-nums font-semibold bg-white/15 px-2.5 py-0.5 rounded-md text-xs sm:text-sm">
               {formatBDT(totalPrice)}
             </span>
           </button>

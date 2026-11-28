@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type {
   LocationItem,
   Restaurant,
@@ -100,6 +100,7 @@ export interface OrderRecord {
   paymentMethod: 'Cash on Delivery' | 'bKash' | 'Nagad' | 'Card';
   paymentStatus?: 'PENDING' | 'PAID' | 'FAILED';
   transactionId?: string;
+  idempotencyKey?: string;
   placedAt: string;
   estimatedDeliveryMin: number;
   status: OrderStatus;
@@ -317,6 +318,12 @@ interface KhabarContextType {
   // Toast
   toast: { message: string; type?: 'success' | 'info' | 'error' } | null;
   showToast: (message: string, type?: 'success' | 'info' | 'error') => void;
+  dismissToast: () => void;
+
+  // Bag restaurant switch confirmation
+  pendingBagSwitch: { restaurantName: string; existingRestaurantName: string } | null;
+  confirmBagSwitch: () => void;
+  cancelBagSwitch: () => void;
 
   // Currency & Formats
   formatBDT: (amount: number) => string;
@@ -391,12 +398,16 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const next = prev === 'en' ? 'bn' : 'en';
       try {
         localStorage.setItem('khabar_lang', next);
-      } catch {}
+      } catch { }
       return next;
     });
   };
 
   const t = TRANSLATIONS[language];
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   // Toast
   const [toast, setToast] = useState<{ message: string; type?: 'success' | 'info' | 'error' } | null>(null);
@@ -406,6 +417,10 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setTimeout(() => {
       setToast((curr) => (curr?.message === message ? null : curr));
     }, 3600);
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    setToast(null);
   }, []);
 
   // Authentication State
@@ -442,7 +457,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           riderId: 'rider-1',
         };
       }
-    } catch {}
+    } catch { }
     return {
       id: 'user-customer-1',
       name: 'Tanvir Ahmed',
@@ -483,7 +498,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           isLoggedIn: true,
         };
       }
-    } catch {}
+    } catch { }
     return {
       name: 'Tanvir Ahmed',
       phone: '+880 1712-345678',
@@ -501,7 +516,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (modeParam && ['customer', 'admin', 'partner', 'rider'].includes(modeParam)) {
         return modeParam;
       }
-    } catch {}
+    } catch { }
     return 'customer';
   });
 
@@ -524,7 +539,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (modeParam && ['admin', 'partner', 'rider'].includes(modeParam)) {
         return modeParam as KhabarView;
       }
-    } catch {}
+    } catch { }
     return 'home';
   });
 
@@ -649,6 +664,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       customerPhone: '+880 1712-345678',
       deliveryAddress: 'House 42, Flat 5B, Road 11',
       deliveryArea: 'Dhanmondi, Dhaka',
+      deliveryInstructions: 'Call upon arrival at the main gate.',
       paymentMethod: 'bKash',
       paymentStatus: 'PAID',
       transactionId: 'BKH-INIT-10248',
@@ -659,6 +675,126 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       riderName: 'Md. Rahim Uddin',
       riderPhone: '+880 1819-223344',
       riderVehicle: 'Honda CG125 (Thermal Heated Case)',
+    },
+    {
+      id: 'KH-10251',
+      items: [
+        {
+          id: 'demo-kds-1',
+          menuItem: RESTAURANTS[0].menuItems[1],
+          restaurantId: RESTAURANTS[0].id,
+          restaurantName: RESTAURANTS[0].name,
+          quantity: 2,
+          selectedSize: 'Double Patty',
+          selectedSauces: ['House Mayo'],
+          selectedAddOns: [{ id: 'fries', name: 'Fries', price: 60 }],
+          itemTotal: 980,
+        },
+      ],
+      restaurantId: RESTAURANTS[0].id,
+      restaurantName: RESTAURANTS[0].name,
+      restaurantLogo: RESTAURANTS[0].logo,
+      subtotal: 980,
+      discount: 0,
+      deliveryFee: 0,
+      vat: 49,
+      total: 1029,
+      customerName: 'Nadia Rahman',
+      customerPhone: '+880 1819-554433',
+      deliveryAddress: 'House 18, Road 4, Banani',
+      deliveryArea: 'Banani, Dhaka',
+      deliveryInstructions: 'Keep sauces on the side, extra tissue.',
+      paymentMethod: 'bKash',
+      paymentStatus: 'PAID',
+      transactionId: 'BKH-DEMO-10251',
+      placedAt: '14:02',
+      estimatedDeliveryMin: 28,
+      status: 'CONFIRMED',
+      orderDeliveryOTP: '3194',
+      riderName: 'Sajid Al Mahmud',
+      riderPhone: '+880 1912-778899',
+    },
+    {
+      id: 'KH-10250',
+      items: [
+        {
+          id: 'demo-kds-2',
+          menuItem: RESTAURANTS[0].menuItems[0],
+          restaurantId: RESTAURANTS[0].id,
+          restaurantName: RESTAURANTS[0].name,
+          quantity: 1,
+          selectedSize: 'Regular Fillet',
+          selectedSauces: ['Fiery Naga'],
+          selectedAddOns: [],
+          itemTotal: 265,
+        },
+        {
+          id: 'demo-kds-3',
+          menuItem: RESTAURANTS[0].menuItems[2],
+          restaurantId: RESTAURANTS[0].id,
+          restaurantName: RESTAURANTS[0].name,
+          quantity: 1,
+          selectedAddOns: [],
+          itemTotal: 220,
+        },
+      ],
+      restaurantId: RESTAURANTS[0].id,
+      restaurantName: RESTAURANTS[0].name,
+      restaurantLogo: RESTAURANTS[0].logo,
+      subtotal: 485,
+      discount: 0,
+      deliveryFee: 49,
+      vat: 24,
+      total: 558,
+      customerName: 'Farhan Zaheed',
+      customerPhone: '+880 1711-229988',
+      deliveryAddress: 'Apt 3A, Road 9/A, Dhanmondi',
+      deliveryArea: 'Dhanmondi, Dhaka',
+      deliveryInstructions: 'Less spicy on the wings.',
+      paymentMethod: 'Cash on Delivery',
+      paymentStatus: 'PENDING',
+      transactionId: 'COD-DEMO-10250',
+      placedAt: '13:54',
+      estimatedDeliveryMin: 22,
+      status: 'PREPARING',
+      orderDeliveryOTP: '6402',
+      riderName: 'Tanvir Hasan',
+      riderPhone: '+880 1819-332211',
+    },
+    {
+      id: 'KH-10249',
+      items: [
+        {
+          id: 'demo-kds-4',
+          menuItem: RESTAURANTS[0].menuItems[2],
+          restaurantId: RESTAURANTS[0].id,
+          restaurantName: RESTAURANTS[0].name,
+          quantity: 2,
+          selectedAddOns: [],
+          itemTotal: 440,
+        },
+      ],
+      restaurantId: RESTAURANTS[0].id,
+      restaurantName: RESTAURANTS[0].name,
+      restaurantLogo: RESTAURANTS[0].logo,
+      subtotal: 440,
+      discount: 0,
+      deliveryFee: 49,
+      vat: 22,
+      total: 511,
+      customerName: 'Sumaiya Akter',
+      customerPhone: '+880 1612-887766',
+      deliveryAddress: 'Plot 21, Sector 3, Uttara',
+      deliveryArea: 'Uttara, Dhaka',
+      paymentMethod: 'Nagad',
+      paymentStatus: 'PAID',
+      transactionId: 'NGD-DEMO-10249',
+      placedAt: '13:49',
+      estimatedDeliveryMin: 18,
+      status: 'PICKED_UP',
+      orderDeliveryOTP: '7215',
+      riderName: 'Imran Hossain',
+      riderPhone: '+880 1612-554433',
     },
     {
       id: 'KH-9842',
@@ -679,8 +815,8 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       subtotal: 390,
       discount: 0,
       deliveryFee: 0,
-      vat: 19.5,
-      total: 409.5,
+      vat: 20,
+      total: 410,
       customerName: 'Tanvir Ahmed',
       customerPhone: '+880 1712-345678',
       deliveryAddress: 'House 42, Flat 5B, Road 11',
@@ -706,14 +842,14 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       restaurantId: RESTAURANTS[1].id,
       restaurantName: RESTAURANTS[1].name,
       restaurantAddress: RESTAURANTS[1].address,
-      date: '2026-09-28',
+      date: '2026-12-02',
       time: '20:30',
       guests: 4,
       seating: 'Indoor AC',
       specialRequest: 'Corner family table with high chairs.',
       guestName: 'Tanvir Ahmed',
       guestPhone: '+880 1712-345678',
-      createdAt: '24 Sep 2026',
+      createdAt: '28 Nov 2026',
       status: 'CONFIRMED',
     },
   ]);
@@ -782,7 +918,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Rider State
   const [riderOnline, setRiderOnline] = useState<boolean>(true);
-  const [incomingDelivery, setIncomingDelivery] = useState<OrderRecord | null>(orders[0] || null);
+  const [incomingDelivery, setIncomingDelivery] = useState<OrderRecord | null>(null);
   const [activeRiderStep, setActiveRiderStep] = useState<number>(1);
   const [riderDeliveries, setRiderDeliveries] = useState<RiderDeliveryRecord[]>(DEMO_RIDER_DELIVERIES);
   const [walletBalance, setWalletBalance] = useState<number>(3450);
@@ -846,57 +982,81 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
   };
 
-  // Authoritative Dynamic Cart Calculations
-  const authoritativeComputation = orderEngine.calculateOrderFinancials(
-    cart,
-    appliedCoupon?.code,
-    selectedLocation.deliveryFee,
-    user.phone
-  );
+  // Authoritative Dynamic Cart Calculations (uses live restaurants catalog)
+  const authoritativeComputation =
+    cart.length > 0
+      ? orderEngine.calculateOrderFinancials(
+        cart,
+        appliedCoupon?.code,
+        selectedLocation.deliveryFee,
+        user.phone,
+        restaurants
+      )
+      : { success: false };
 
-  const subtotal = authoritativeComputation.success && authoritativeComputation.totals
-    ? authoritativeComputation.totals.subtotal
-    : cart.reduce((sum, item) => sum + item.itemTotal, 0);
+  const subtotal =
+    cart.length === 0
+      ? 0
+      : authoritativeComputation.success && authoritativeComputation.totals
+        ? authoritativeComputation.totals.subtotal
+        : cart.reduce((sum, item) => sum + item.itemTotal, 0);
 
-  const discount = authoritativeComputation.success && authoritativeComputation.totals
-    ? authoritativeComputation.totals.discount
-    : 0;
+  const discount =
+    cart.length === 0
+      ? 0
+      : authoritativeComputation.success && authoritativeComputation.totals
+        ? authoritativeComputation.totals.discount
+        : 0;
 
-  const deliveryFee = authoritativeComputation.success && authoritativeComputation.totals
-    ? authoritativeComputation.totals.deliveryFee
-    : (subtotal >= 600 ? 0 : selectedLocation.deliveryFee);
+  const deliveryFee =
+    cart.length === 0
+      ? 0
+      : authoritativeComputation.success && authoritativeComputation.totals
+        ? authoritativeComputation.totals.deliveryFee
+        : subtotal >= 600
+          ? 0
+          : selectedLocation.deliveryFee;
 
-  const vat = authoritativeComputation.success && authoritativeComputation.totals
-    ? authoritativeComputation.totals.vat
-    : Math.round(Math.max(0, subtotal - discount) * 0.05);
+  const vat =
+    cart.length === 0
+      ? 0
+      : authoritativeComputation.success && authoritativeComputation.totals
+        ? authoritativeComputation.totals.vat
+        : Math.round(Math.max(0, subtotal - discount) * 0.05);
 
-  const total = authoritativeComputation.success && authoritativeComputation.totals
-    ? authoritativeComputation.totals.total
-    : Math.max(0, subtotal - discount + deliveryFee + vat);
+  const total =
+    cart.length === 0
+      ? 0
+      : authoritativeComputation.success && authoritativeComputation.totals
+        ? authoritativeComputation.totals.total
+        : Math.max(0, subtotal - discount + deliveryFee + vat);
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  // Cart Mutators
-  const addToCart = (
+  const [pendingCartReplace, setPendingCartReplace] = useState<{
+    item: MenuItem;
+    restaurant: Restaurant;
+    quantity: number;
+    selectedSize?: string;
+    selectedSauces: string[];
+    addOns: AddOnOption[];
+    instructions?: string;
+  } | null>(null);
+
+  const commitCartAdd = (
     item: MenuItem,
     restaurant: Restaurant,
-    quantity = 1,
+    quantity: number,
     selectedSize?: string,
     selectedSauces: string[] = [],
     addOns: AddOnOption[] = [],
-    instructions?: string
+    instructions?: string,
+    replaceExisting = false
   ) => {
-    if (cart.length > 0 && cart[0].restaurantId !== restaurant.id) {
-      const confirmReplace = window.confirm(
-        `Your bag has dishes from "${cart[0].restaurantName}". Start a fresh bag with items from "${restaurant.name}"?`
-      );
-      if (!confirmReplace) return;
-      setCart([]);
-    }
-
     const safeQty = Math.max(1, Math.min(50, Math.floor(quantity)));
+    const sizeExtraPrice = item.sizes?.find((s) => s.name === selectedSize)?.extraPrice || 0;
     const addOnTotal = addOns.reduce((sum, a) => sum + a.price, 0);
-    const singlePrice = item.price + addOnTotal;
+    const singlePrice = item.price + sizeExtraPrice + addOnTotal;
     const itemTotal = singlePrice * safeQty;
 
     const newItem: CartItem = {
@@ -912,10 +1072,58 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       itemTotal,
     };
 
-    setCart((prev) => [...prev, newItem]);
-    showToast(`Added ${item.name} to bag`);
+    setCart((prev) => (replaceExisting ? [newItem] : [...prev, newItem]));
+    if (replaceExisting) {
+      setAppliedCoupon(null);
+    }
+    showToast(`${item.name} added to bag`);
     closeFoodModal();
   };
+
+  // Cart Mutators
+  const addToCart = (
+    item: MenuItem,
+    restaurant: Restaurant,
+    quantity = 1,
+    selectedSize?: string,
+    selectedSauces: string[] = [],
+    addOns: AddOnOption[] = [],
+    instructions?: string
+  ) => {
+    if (cart.length > 0 && cart[0].restaurantId !== restaurant.id) {
+      setPendingCartReplace({
+        item,
+        restaurant,
+        quantity,
+        selectedSize,
+        selectedSauces,
+        addOns,
+        instructions,
+      });
+      return;
+    }
+
+    commitCartAdd(item, restaurant, quantity, selectedSize, selectedSauces, addOns, instructions, false);
+  };
+
+  const confirmBagSwitch = () => {
+    if (!pendingCartReplace) return;
+    const { item, restaurant, quantity, selectedSize, selectedSauces, addOns, instructions } = pendingCartReplace;
+    setPendingCartReplace(null);
+    commitCartAdd(item, restaurant, quantity, selectedSize, selectedSauces, addOns, instructions, true);
+  };
+
+  const cancelBagSwitch = () => {
+    setPendingCartReplace(null);
+    closeFoodModal();
+  };
+
+  const pendingBagSwitch = pendingCartReplace
+    ? {
+      restaurantName: pendingCartReplace.restaurant.name,
+      existingRestaurantName: cart[0]?.restaurantName || 'another kitchen',
+    }
+    : null;
 
   const removeFromCart = (cartItemId: string) => {
     setCart((prev) => prev.filter((item) => item.id !== cartItemId));
@@ -968,8 +1176,18 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast('Coupon removed', 'info');
   };
 
+  // Track orders by idempotencyKey so duplicate submission retries never create duplicate records
+  const processedOrdersByIdemKeyRef = useRef<Map<string, OrderRecord>>(new Map());
+
   // Place Order (Server-Authoritative Price Calculation & Fraud Defense)
   const placeOrder = (formData: CheckoutFormData): OrderRecord | null => {
+    // 0. Replay guard before side effects
+    if (formData.idempotencyKey && processedOrdersByIdemKeyRef.current.has(formData.idempotencyKey)) {
+      const existingOrder = processedOrdersByIdemKeyRef.current.get(formData.idempotencyKey)!;
+      setActiveTrackingOrder(existingOrder);
+      return existingOrder;
+    }
+
     // 1. Rate Limiting Check
     const rateCheck = rateLimiter.checkLimit('order:create', RATE_LIMITS.ORDER_CREATE.max, RATE_LIMITS.ORDER_CREATE.windowMs);
     if (!rateCheck.allowed) {
@@ -993,12 +1211,13 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return null;
     }
 
-    // 3. Authoritative Order Recalculation
+    // 3. Authoritative Order Recalculation against live restaurants catalog
     const calculation = orderEngine.calculateOrderFinancials(
       cart,
       appliedCoupon?.code,
       selectedLocation.deliveryFee,
-      phoneValidation.normalized
+      phoneValidation.normalized,
+      restaurants
     );
 
     if (!calculation.success || !calculation.totals) {
@@ -1018,6 +1237,11 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       formData.paymentMethod,
       phoneValidation.normalized
     );
+
+    if (!paymentResult.success) {
+      showToast(paymentResult.error || 'Payment verification failed.', 'error');
+      return null;
+    }
 
     // 5. Commit Coupon Redemption
     if (authoritativeTotals.appliedCouponCode && authoritativeTotals.discount > 0) {
@@ -1052,6 +1276,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       paymentMethod: formData.paymentMethod,
       paymentStatus: paymentResult.paymentStatus,
       transactionId: paymentResult.transactionId,
+      idempotencyKey,
       placedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       estimatedDeliveryMin: 28,
       status: 'CONFIRMED',
@@ -1060,6 +1285,24 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       riderPhone: '+880 1819-223344',
       riderVehicle: 'Honda CG125 (Thermal Heated Case)',
     };
+
+    processedOrdersByIdemKeyRef.current.set(idempotencyKey, verifiedOrder);
+    if (paymentResult.transactionId) {
+      const newTx: PaymentTransaction = {
+        id: `tx-${Date.now()}`,
+        orderId,
+        customerName: cleanName,
+        customerPhone: phoneValidation.normalized,
+        restaurantName: verifiedOrder.restaurantName,
+        amount: verifiedOrder.total,
+        method: formData.paymentMethod,
+        status: paymentResult.paymentStatus === 'PENDING' ? 'PENDING' : 'SUCCESS',
+        transactionReference: paymentResult.transactionId,
+        gatewayFee: formData.paymentMethod === 'Cash on Delivery' ? 0 : Math.round(verifiedOrder.total * 0.015),
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      setTransactions((prev) => [newTx, ...prev]);
+    }
 
     setOrders((prev) => [verifiedOrder, ...prev]);
     setActiveTrackingOrder(verifiedOrder);
@@ -2034,6 +2277,10 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         createSupportTicket,
         toast,
         showToast,
+        dismissToast,
+        pendingBagSwitch,
+        confirmBagSwitch,
+        cancelBagSwitch,
         formatBDT,
 
         // Admin Ecosystem

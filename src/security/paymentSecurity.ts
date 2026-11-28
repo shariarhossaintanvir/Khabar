@@ -22,6 +22,11 @@ export interface PaymentVerificationResult {
 class PaymentSecurityService {
   private processedIdempotencyKeys = new Set<string>();
   private verifiedTransactions = new Map<string, PaymentVerificationResult>();
+  private idempotencyLedger = new Map<string, PaymentVerificationResult>();
+
+  public getVerifiedTransactionsCount(): number {
+    return this.verifiedTransactions.size;
+  }
 
   /**
    * Verifies an incoming payment transaction idempotently
@@ -33,12 +38,23 @@ class PaymentSecurityService {
     method: 'bKash' | 'Nagad' | 'Card' | 'Cash on Delivery',
     accountIdentifier?: string
   ): PaymentVerificationResult {
-    // 1. Replay / Double submission protection
-    if (this.processedIdempotencyKeys.has(idempotencyKey)) {
-      const existing = Array.from(this.verifiedTransactions.values()).find(
-        (t) => t.transactionId === idempotencyKey
-      );
-      if (existing) return existing;
+    // 1. Replay / Double submission protection (keyed strictly by idempotencyKey)
+    if (idempotencyKey && this.processedIdempotencyKeys.has(idempotencyKey)) {
+      const existing = this.idempotencyLedger.get(idempotencyKey);
+      if (existing) {
+        if (existing.amount !== Math.round(amount) || existing.method !== method) {
+          return {
+            success: false,
+            paymentStatus: 'FAILED',
+            amount: Math.round(amount),
+            currency: 'BDT',
+            method,
+            verifiedAt: new Date().toISOString(),
+            error: 'Idempotency key already used for a different payment amount or method.',
+          };
+        }
+        return existing;
+      }
     }
 
     if (amount <= 0) {
@@ -67,7 +83,10 @@ class PaymentSecurityService {
       verifiedAt: new Date().toISOString(),
     };
 
-    this.processedIdempotencyKeys.add(idempotencyKey);
+    if (idempotencyKey) {
+      this.processedIdempotencyKeys.add(idempotencyKey);
+      this.idempotencyLedger.set(idempotencyKey, result);
+    }
     this.verifiedTransactions.set(txnId, result);
 
     auditLogger.log({

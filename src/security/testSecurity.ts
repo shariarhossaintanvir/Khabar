@@ -42,7 +42,7 @@ import { authService } from './auth';
 import { orderEngine } from './orderEngine';
 import { couponEngine } from './couponEngine';
 import { paymentSecurity } from './paymentSecurity';
-import { MenuItem } from '../data/khabarData';
+import { MenuItem, RESTAURANTS } from '../data/khabarData';
 import type { CartItem, OrderRecord } from '../context/KhabarContext';
 
 // Safe environment process check
@@ -62,6 +62,8 @@ function assert(condition: boolean, testName: string, detail?: string) {
 }
 
 export async function runSecurityTestSuite(): Promise<{ passed: number; failed: number }> {
+  passedTests = 0;
+  failedTests = 0;
   console.log('================================================================');
   console.log('   KHABAR PLATFORM — COMPREHENSIVE SECURITY VERIFICATION');
   console.log('================================================================\n');
@@ -224,15 +226,16 @@ export async function runSecurityTestSuite(): Promise<{ passed: number; failed: 
   // SUITE 6: Authoritative Price Recalculation
   // -------------------------------------------------------------------------
   console.log('\n--- Suite 6: Server-Authoritative Price Calculation ---');
-  const mockMenuItem: MenuItem = {
-    id: 'takeout-1',
-    name: 'Original Beef Burger',
-    bengaliName: 'অরিজিনাল বিফ বার্গার',
-    description: 'Classic grilled beef patty',
-    price: 320,
-    category: 'Burgers',
+  // Use canonical Takeout item ID 'to-beef-cheese' (Classic Beef Cheese Delight, 310 BDT)
+  const canonicalBeefBurger: MenuItem = {
+    id: 'to-beef-cheese',
+    name: 'Classic Beef Cheese Delight',
+    bengaliName: 'ক্লাসিক বিফ চিজ ডিলাইট',
+    description: 'Prime beef patty grilled over flame, double cheddar cheese slice, caramelized onions, and house burger sauce.',
+    price: 310,
+    category: 'Beef Burgers',
     image: '',
-    rating: 4.8,
+    rating: 4.85,
     restaurantId: 'takeout',
     restaurantName: 'Takeout',
     isPopular: true,
@@ -243,7 +246,7 @@ export async function runSecurityTestSuite(): Promise<{ passed: number; failed: 
   // Attacker tampers with price in client cart (sets to 1 BDT)
   const tamperedCartItem: CartItem = {
     id: 'cart-item-1',
-    menuItem: { ...mockMenuItem, price: 1 }, // Tampered client price! Real price in catalog is 320 BDT
+    menuItem: { ...canonicalBeefBurger, price: 1 }, // Tampered client price! Catalog price is 310 BDT
     restaurantId: 'takeout',
     restaurantName: 'Takeout',
     quantity: 2,
@@ -254,12 +257,40 @@ export async function runSecurityTestSuite(): Promise<{ passed: number; failed: 
   const calculated = orderEngine.calculateOrderFinancials([tamperedCartItem], null, 40, '+8801712345678');
   assert(calculated.success === true && calculated.totals !== undefined, 'Financial calculation succeeded');
   if (calculated.totals) {
-    assert(calculated.totals.subtotal === 640, `Price tampering neutralized: Calculated subtotal is 640 BDT (2 x 320 BDT) not 2 BDT`);
-    assert(calculated.totals.vat === Math.round(640 * 0.05), `5% VAT accurately calculated: ${calculated.totals.vat} BDT (32 BDT)`);
-    assert(calculated.totals.deliveryFee === 40, 'Delivery fee retained accurately');
-    assert(calculated.totals.total === 640 + 32 + 40, `Final total authoritatively calculated (${calculated.totals.total} BDT)`);
+    assert(calculated.totals.subtotal === 620, `Price tampering neutralized: Calculated subtotal is 620 BDT (2 x 310 BDT) not 2 BDT`);
+    assert(calculated.totals.vat === Math.round(620 * 0.05), `5% VAT accurately calculated: ${calculated.totals.vat} BDT (31 BDT)`);
+    assert(calculated.totals.deliveryFee === 0, 'Free delivery threshold (>= 600 BDT) applied authoritatively');
+    assert(calculated.totals.total === 620 + 31, `Final total authoritatively calculated (${calculated.totals.total} BDT)`);
     assert(calculated.totals.orderDeliveryOTP.length === 4, `Order delivery OTP generated: ${calculated.totals.orderDeliveryOTP}`);
   }
+
+  // Also verify paid size upgrade surcharge & unavailable item blocking
+  const upgradedCartItem: CartItem = {
+    id: 'cart-item-2',
+    menuItem: { ...canonicalBeefBurger, price: 1 },
+    restaurantId: 'takeout',
+    restaurantName: 'Takeout',
+    quantity: 1,
+    selectedSize: 'Double Patty', // +120 BDT in Takeout catalog
+    selectedAddOns: [],
+    itemTotal: 1,
+  };
+  const upgradedCalc = orderEngine.calculateOrderFinancials([upgradedCartItem], null, 50, '+8801712345678');
+  assert(
+    upgradedCalc.success === true && upgradedCalc.totals?.subtotal === 430 && upgradedCalc.totals?.deliveryFee === 50,
+    'Paid size upgrade surcharge (310 + 120 = 430 BDT) and delivery fee calculated authoritatively'
+  );
+
+  const soldOutCatalog = RESTAURANTS.map((r) =>
+    r.id === 'takeout'
+      ? { ...r, menuItems: r.menuItems.map((m) => (m.id === 'to-beef-cheese' ? { ...m, isAvailable: false } : m)) }
+      : r
+  );
+  const soldOutCalc = orderEngine.calculateOrderFinancials([tamperedCartItem], null, 40, '+8801712345678', soldOutCatalog);
+  assert(
+    soldOutCalc.success === false && Boolean(soldOutCalc.error?.toLowerCase().includes('sold out')),
+    'Sold-out menu item (isAvailable: false) is rejected by orderEngine'
+  );
 
   // -------------------------------------------------------------------------
   // SUITE 7: Order Finite State Machine Transition Guard
@@ -309,29 +340,56 @@ export async function runSecurityTestSuite(): Promise<{ passed: number; failed: 
   // SUITE 8: Authoritative Coupon Engine & Anti-Reuse
   // -------------------------------------------------------------------------
   console.log('\n--- Suite 8: Authoritative Coupon Validation & Anti-Reuse ---');
-  const testPhone = '+8801799887766';
+  const testPhone = `+8801799${String(Date.now()).slice(-6)}`;
   const couponCheck = couponEngine.validateCoupon('KHABAR50', 600, testPhone);
   assert(couponCheck.isValid === true && couponCheck.calculatedDiscount === 50, 'Valid coupon KHABAR50 yields 50 BDT discount on 600 BDT order');
 
   // Min spend constraint
   const lowSpendCheck = couponEngine.validateCoupon('KHABAR50', 200, testPhone);
-  assert(lowSpendCheck.isValid === false && (lowSpendCheck.error?.includes('Minimum') || lowSpendCheck.error?.includes('minimum')), 'Coupon rejected when order subtotal is below minimum spend threshold');
+  assert(
+    lowSpendCheck.isValid === false && lowSpendCheck.errorCode === 'COUPON_MIN_SUBTOTAL',
+    'Coupon rejected when order subtotal is below minimum spend threshold'
+  );
 
   // Single-use per customer redemption ledger
   couponEngine.recordRedemption('KHABAR50', testPhone, 'ORD-TEST-1', 50);
+  const redemptionsBeforeRetry = couponEngine.getRedemptions().filter((r) => r.customerPhone === testPhone);
   const secondUseCheck = couponEngine.validateCoupon('KHABAR50', 600, testPhone);
-  assert(secondUseCheck.isValid === false && secondUseCheck.error?.includes('already been used'), 'Coupon reuse blocked: Single-use per customer enforced');
+  const redemptionsAfterRetry = couponEngine.getRedemptions().filter((r) => r.customerPhone === testPhone);
+  assert(
+    secondUseCheck.isValid === false &&
+      secondUseCheck.errorCode === 'COUPON_ALREADY_REDEEMED' &&
+      redemptionsBeforeRetry.length === 1 &&
+      redemptionsAfterRetry.length === 1 &&
+      redemptionsAfterRetry[0].orderId === 'ORD-TEST-1',
+    'Coupon reuse blocked (COUPON_ALREADY_REDEEMED) and original redemption record remains intact'
+  );
 
   // -------------------------------------------------------------------------
   // SUITE 9: Payment Idempotency & Refund Guard
   // -------------------------------------------------------------------------
   console.log('\n--- Suite 9: Payment Idempotency & Refund Authorization ---');
+  const txCountBefore = paymentSecurity.getVerifiedTransactionsCount();
   const idempotencyKey = 'IDEM-TEST-' + Date.now();
   const payment1 = paymentSecurity.verifyPaymentTransaction(idempotencyKey, 'ORD-001', 712, 'bKash', testPhone);
   assert(payment1.success === true && payment1.transactionId?.startsWith('BKH-'), 'bKash payment verified with unique BKH- transaction ID');
 
   const payment2 = paymentSecurity.verifyPaymentTransaction(idempotencyKey, 'ORD-001', 712, 'bKash', testPhone);
-  assert(payment2.transactionId === payment1.transactionId, 'Replay protection: Duplicate idempotency key returns original transaction record');
+  const txCountAfterRetry = paymentSecurity.getVerifiedTransactionsCount();
+  assert(
+    payment2.success === true &&
+      payment2.transactionId === payment1.transactionId &&
+      txCountAfterRetry === txCountBefore + 1,
+    'Replay protection: Duplicate idempotency key returns original transaction record without duplicating ledger count'
+  );
+
+  const payment3 = paymentSecurity.verifyPaymentTransaction(`${idempotencyKey}-NEXT`, 'ORD-002', 450, 'Nagad', testPhone);
+  assert(
+    payment3.success === true &&
+      payment3.transactionId !== payment1.transactionId &&
+      paymentSecurity.getVerifiedTransactionsCount() === txCountBefore + 2,
+    'Separate valid payment operation with distinct idempotency key succeeds and records new transaction'
+  );
 
   // Refund permissions
   assert(paymentSecurity.assertCanRefund(adminUser) === true, 'ADMIN authorized to issue refunds');

@@ -1,213 +1,157 @@
 import React, { useState } from 'react';
-import { Heart, Clock, Bike, Star, ArrowRight, ShoppingBag, Plus } from 'lucide-react';
+import { Plus, Star } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
-import { Restaurant, MenuItem } from '../../data/khabarData';
+import { RestaurantCard } from '../common/RestaurantCard';
 import { EmptyState } from '../common/EmptyState';
+import { FoodImage } from '../common/FoodImage';
 
 export const FavoritesView: React.FC = () => {
   const {
+    restaurants,
     favoriteRestaurantIds,
-    toggleFavoriteRestaurant,
-    openRestaurantDetail,
     openFoodModal,
     navigateTo,
     formatBDT,
-    restaurants,
+    language,
+    t,
   } = useKhabar();
 
+  const isBn = language === 'bn';
   const [activeTab, setActiveTab] = useState<'RESTAURANTS' | 'FOODS'>('RESTAURANTS');
 
-  const favoriteRestaurants = restaurants.filter((r) =>
-    favoriteRestaurantIds.includes(r.id)
+  const favRestaurants = restaurants.filter((r) => favoriteRestaurantIds.includes(r.id));
+  const favDishes = (favRestaurants.length > 0 ? favRestaurants : restaurants.slice(0, 3)).flatMap((rest) =>
+    rest.menuItems
+      .filter((m) => m.isPopular)
+      .slice(0, 2)
+      .map((item) => ({ item, restaurant: rest }))
   );
 
-  // Favorite foods list from favorite restaurants
-  const favoriteFoods: MenuItem[] = favoriteRestaurants
-    .flatMap((r) => r.menuItems)
-    .filter((m) => m.isPopular);
-
   return (
-    <div className="min-h-screen bg-slate-50/50 py-8 px-4 sm:px-6 pb-24">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5 pb-28 md:pb-12">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="font-display font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-              Saved Favorites
-            </h1>
-            <span className="text-xs font-bold text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-full">
-              {activeTab === 'RESTAURANTS' ? favoriteRestaurants.length : favoriteFoods.length}
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Your handpicked dining sanctuaries and go-to biryani houses for 1-click reordering.
+          <h1 className="text-2xl sm:text-3xl font-bold text-ink">{t.favoritesTitle}</h1>
+          <p className="text-sm text-ink-muted mt-1">
+            {isBn
+              ? 'দ্রুত পুনঃঅর্ডারের জন্য সংরক্ষিত রেস্তোরাঁ ও জনপ্রিয় পদ।'
+              : 'Saved kitchens and popular dishes kept handy for quick ordering.'}
           </p>
         </div>
 
-        {/* Tab switch */}
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+        <div className="flex items-center gap-2" role="tablist" aria-label={t.favoritesTitle}>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'RESTAURANTS'}
             onClick={() => setActiveTab('RESTAURANTS')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors ${
               activeTab === 'RESTAURANTS'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                ? 'bg-ink text-surface-50 border-ink'
+                : 'bg-surface-50 text-ink-muted border-border hover:text-ink'
             }`}
           >
-            Favorite Kitchens ({favoriteRestaurants.length})
+            {isBn ? `রেস্তোরাঁ (${favRestaurants.length})` : `Kitchens (${favRestaurants.length})`}
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'FOODS'}
             onClick={() => setActiveTab('FOODS')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-colors ${
               activeTab === 'FOODS'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                ? 'bg-ink text-surface-50 border-ink'
+                : 'bg-surface-50 text-ink-muted border-border hover:text-ink'
             }`}
           >
-            Favorite Dishes ({favoriteFoods.length})
+            {isBn ? `জনপ্রিয় পদ (${favDishes.length})` : `Dishes (${favDishes.length})`}
           </button>
         </div>
+      </header>
 
-        {activeTab === 'RESTAURANTS' && (
-          <>
-            {favoriteRestaurants.length === 0 ? (
-              <EmptyState
-                type="favorites"
-                title="No saved restaurants"
-                description="Browse Dhaka kitchens and tap the heart icon on any restaurant to save it here."
-                actionText="Explore Restaurants"
-                onAction={() => navigateTo('restaurants')}
-              />
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                {favoriteRestaurants.map((restaurant: Restaurant) => (
-                  <div
-                    key={restaurant.id}
-                    onClick={() => openRestaurantDetail(restaurant.id)}
-                    className="group cursor-pointer bg-white rounded-2xl overflow-hidden border border-slate-200/80 food-card-shadow flex flex-col justify-between"
-                  >
-                    <div className="relative h-44 w-full overflow-hidden bg-slate-100">
-                      <img
-                        src={restaurant.coverImage}
-                        alt={restaurant.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-                      {/* Remove Favorite Button */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleFavoriteRestaurant(restaurant.id);
-                        }}
-                        className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 backdrop-blur-md text-brand-600 flex items-center justify-center shadow transition-transform active:scale-90"
-                        title="Remove from favorites"
-                      >
-                        <Heart className="w-4 h-4 fill-brand-600" />
-                      </button>
-
-                      {restaurant.offerText && (
-                        <span className="absolute bottom-2.5 left-2.5 text-[11px] font-bold text-white bg-brand-600 px-2.5 py-0.5 rounded-lg shadow-xs">
-                          {restaurant.offerText}
+      {activeTab === 'RESTAURANTS' ? (
+        favRestaurants.length === 0 ? (
+          <EmptyState
+            type="favorites"
+            title={isBn ? 'এখনো কোনো রেস্তোরাঁ সংরক্ষিত নেই' : 'No saved kitchens yet'}
+            description={
+              isBn
+                ? 'পছন্দের রেস্তোরাঁর হার্ট আইকনে ট্যাপ করে এখানে সংরক্ষণ করুন।'
+                : 'Tap the heart button on any restaurant card to save it here.'
+            }
+            actionText={t.exploreFood}
+            onAction={() => navigateTo('restaurants')}
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {favRestaurants.map((rest) => (
+              <RestaurantCard key={rest.id} restaurant={rest} />
+            ))}
+          </div>
+        )
+      ) : favDishes.length === 0 ? (
+        <EmptyState
+          type="favorites"
+          title={isBn ? 'কোনো পদ পাওয়া যায়নি' : 'No dishes available'}
+          description={isBn ? 'মেনু থেকে খাবার দেখুন।' : 'Browse restaurants to explore signature dishes.'}
+          actionText={t.exploreFood}
+          onAction={() => navigateTo('restaurants')}
+        />
+      ) : (
+        <div className="space-y-3">
+          {favRestaurants.length === 0 && (
+            <p className="text-xs text-ink-muted">
+              {isBn
+                ? 'আপনি এখনো রেস্তোরাঁ সেভ করেননি—নিচে জনপ্রিয় পদ দেখানো হচ্ছে।'
+                : 'Showing popular dishes from top kitchens until you save your own favorites.'}
+            </p>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {favDishes.map(({ item, restaurant }) => (
+              <article
+                key={`${restaurant.id}-${item.id}`}
+                className="khabar-card rounded-2xl p-4 flex items-center justify-between gap-4"
+              >
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-20 h-20 rounded-xl overflow-hidden bg-surface-100 shrink-0">
+                    <FoodImage
+                      src={item.image}
+                      alt={isBn ? item.bengaliName : item.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-medium text-ink-muted truncate">
+                      {isBn ? restaurant.bengaliName : restaurant.name}
+                    </p>
+                    <h2 className="text-sm sm:text-base font-bold text-ink truncate">
+                      {isBn ? item.bengaliName : item.name}
+                    </h2>
+                    <div className="flex items-center gap-2 text-xs text-ink-muted tabular-nums">
+                      <span className="font-bold text-ink text-sm">{formatBDT(item.price)}</span>
+                      {item.rating && (
+                        <span className="inline-flex items-center gap-1">
+                          <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                          {item.rating.toFixed(1)}
                         </span>
                       )}
                     </div>
-
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-display font-bold text-base text-slate-900 group-hover:text-brand-600 transition-colors leading-snug line-clamp-1">
-                            {restaurant.name}
-                          </h3>
-                          <span className="text-xs font-bold text-white bg-emerald-600 px-1.5 py-0.5 rounded shrink-0">
-                            ★ {restaurant.rating}
-                          </span>
-                        </div>
-
-                        <span className="text-xs text-slate-500 block mt-1 line-clamp-1">
-                          {restaurant.cuisine.join(' • ')}
-                        </span>
-                      </div>
-
-                      <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between">
-                        <span className="text-xs text-slate-500 flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" />
-                          {restaurant.deliveryTime}
-                        </span>
-                        <span className="text-xs font-bold text-brand-600 group-hover:underline flex items-center gap-1">
-                          <span>Order Now</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
-                    </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </>
-        )}
+                </div>
 
-        {activeTab === 'FOODS' && (
-          <>
-            {favoriteFoods.length === 0 ? (
-              <EmptyState
-                type="favorites"
-                title="No saved dishes"
-                description="Save your favorite dishes to reorder anytime with one tap."
-                actionText="Explore Dishes"
-                onAction={() => navigateTo('home')}
-              />
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {favoriteFoods.map((food) => {
-                  const parentRest = restaurants.find((r) => r.id === food.restaurantId) || restaurants[0];
-                  return (
-                    <div
-                      key={food.id}
-                      onClick={() => openFoodModal(food, parentRest)}
-                      className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-card hover:shadow-card-hover transition-all flex flex-col justify-between cursor-pointer group"
-                    >
-                      <div>
-                        <img src={food.image} alt={food.name} className="w-full h-36 rounded-xl object-cover mb-2" />
-                        <span className="text-[10px] text-slate-400 font-semibold block uppercase">
-                          {food.restaurantName}
-                        </span>
-                        <h4 className="font-display font-bold text-sm text-slate-900 group-hover:text-brand-600 transition-colors line-clamp-1">
-                          {food.name}
-                        </h4>
-                        <span className="font-display font-black text-sm text-brand-600 block mt-1">
-                          {formatBDT(food.price)}
-                        </span>
-                      </div>
-
-                      <div className="pt-3 mt-2 border-t border-slate-100 flex justify-between items-center">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openRestaurantDetail(parentRest.id);
-                          }}
-                          className="text-xs text-slate-500 hover:text-slate-900 font-medium"
-                        >
-                          View Kitchen
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openFoodModal(food, parentRest);
-                          }}
-                          className="px-3 py-1.5 rounded-full bg-brand-600 text-white font-bold text-xs shadow-xs flex items-center gap-1 active:scale-95"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Order</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+                <button
+                  type="button"
+                  onClick={() => openFoodModal(item, restaurant)}
+                  className="min-h-[40px] px-3 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 transition-colors inline-flex items-center gap-1 shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t.addToCartBtn}</span>
+                </button>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

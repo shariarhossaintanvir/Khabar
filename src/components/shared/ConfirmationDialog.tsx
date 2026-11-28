@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface ConfirmationDialogProps {
   isOpen: boolean;
@@ -20,95 +21,116 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
   description,
   confirmText = 'Confirm',
   cancelText = 'Cancel',
-  isDestructive = true,
+  isDestructive = false,
   requireReason = false,
-  reasonPlaceholder = 'Please specify reason...',
+  reasonPlaceholder = 'Enter a short reason...',
   onConfirm,
   onCancel,
 }) => {
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState<string | null>(null);
+  const dialogRef = useDialogA11y<HTMLDivElement>(isOpen, onCancel);
+
+  useEffect(() => {
+    if (isOpen) {
+      setReason('');
+      setReasonError(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleConfirm = () => {
-    onConfirm(reason);
-    setReason('');
-  };
-
-  const handleCancel = () => {
-    setReason('');
-    onCancel();
+    if (requireReason && reason.trim().length < 3) {
+      setReasonError('Please enter a short reason (at least 3 characters).');
+      return;
+    }
+    onConfirm(requireReason ? reason.trim() : undefined);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/45"
+      onClick={onCancel}
+    >
       <div
-        className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150 relative space-y-4"
-        role="dialog"
+        ref={dialogRef}
+        role="alertdialog"
         aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        aria-describedby="confirm-dialog-desc"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-surface-50 border border-border shadow-floating overflow-hidden focus:outline-none"
       >
-        <button
-          onClick={handleCancel}
-          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        <div className="p-5 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${isDestructive
+                    ? 'bg-red-50 text-red-700 border-red-200'
+                    : 'bg-brand-50 text-brand-700 border-brand-200'
+                  }`}
+              >
+                <AlertTriangle className="w-5 h-5" />
+              </span>
+              <div>
+                <h2 id="confirm-dialog-title" className="text-base font-bold text-ink">
+                  {title}
+                </h2>
+                <p id="confirm-dialog-desc" className="text-sm text-ink-muted mt-1 leading-relaxed">
+                  {description}
+                </p>
+              </div>
+            </div>
 
-        <div className="flex items-start gap-4">
-          <div
-            className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-              isDestructive
-                ? 'bg-rose-50 text-rose-600 border border-rose-100'
-                : 'bg-brand-50 text-brand-600 border border-brand-100'
-            }`}
-          >
-            <AlertTriangle className="w-6 h-6" />
+            <button
+              type="button"
+              onClick={onCancel}
+              aria-label="Close confirmation"
+              className="w-11 h-11 rounded-xl border border-border flex items-center justify-center text-ink-muted hover:text-ink shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          <div className="space-y-1 pr-6">
-            <h3 className="font-display font-black text-lg text-slate-900 tracking-tight">
-              {title}
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              {description}
-            </p>
-          </div>
-        </div>
+          {requireReason && (
+            <div>
+              <label htmlFor="confirm-reason" className="sr-only">
+                Reason
+              </label>
+              <textarea
+                id="confirm-reason"
+                rows={2}
+                value={reason}
+                onChange={(e) => {
+                  setReason(e.target.value);
+                  if (reasonError) setReasonError(null);
+                }}
+                placeholder={reasonPlaceholder}
+                className="w-full p-3 rounded-xl border border-border bg-surface-warm text-sm text-ink focus:outline-none focus:border-brand-600"
+              />
+              {reasonError && <p className="text-xs text-red-700 mt-1">{reasonError}</p>}
+            </div>
+          )}
 
-        {requireReason && (
-          <div className="pt-2">
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Required Reason / Note:
-            </label>
-            <textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder={reasonPlaceholder}
-              rows={3}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-            />
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="min-h-[42px] px-4 py-2 rounded-xl border border-border bg-surface-50 text-sm font-semibold text-ink hover:border-border-strong transition-colors"
+            >
+              {cancelText}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              className={`min-h-[42px] px-4 py-2 rounded-xl text-sm font-semibold text-white transition-colors ${isDestructive ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-600 hover:bg-brand-700'
+                }`}
+            >
+              {confirmText}
+            </button>
           </div>
-        )}
-
-        <div className="pt-3 flex items-center justify-end gap-2.5">
-          <button
-            onClick={handleCancel}
-            type="button"
-            className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors"
-          >
-            {cancelText}
-          </button>
-          <button
-            onClick={handleConfirm}
-            type="button"
-            className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white shadow-xs transition-transform active:scale-95 ${
-              isDestructive
-                ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
-                : 'bg-brand-600 hover:bg-brand-700 shadow-brand-600/20'
-            }`}
-          >
-            {confirmText}
-          </button>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import React from 'react';
-import { X, Bell, CheckCheck, Bike, Tag, Calendar, ChevronRight } from 'lucide-react';
+import { Bell, CheckCheck, Info, ReceiptText, Tag, X } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export const NotificationDrawer: React.FC = () => {
   const {
@@ -8,102 +9,113 @@ export const NotificationDrawer: React.FC = () => {
     setIsNotificationDrawerOpen,
     notifications,
     markAllNotificationsRead,
+    unreadNotificationsCount,
     navigateTo,
+    language,
   } = useKhabar();
+
+  const isBn = language === 'bn';
+  const drawerRef = useDialogA11y<HTMLDivElement>(
+    isNotificationDrawerOpen,
+    () => setIsNotificationDrawerOpen(false)
+  );
 
   if (!isNotificationDrawerOpen) return null;
 
-  const getIcon = (type: string) => {
+  const getIcon = (type: 'ORDER' | 'PROMO' | 'SYSTEM') => {
     switch (type) {
       case 'ORDER':
-        return <Bike className="w-4 h-4 text-brand-600" />;
+        return <ReceiptText className="w-4 h-4 text-brand-700" />;
       case 'PROMO':
-        return <Tag className="w-4 h-4 text-amber-500" />;
+        return <Tag className="w-4 h-4 text-emerald-700" />;
       default:
-        return <Calendar className="w-4 h-4 text-indigo-500" />;
+        return <Info className="w-4 h-4 text-ink-muted" />;
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
-      {/* Backdrop */}
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-ink/40"
+      onClick={() => setIsNotificationDrawerOpen(false)}
+    >
       <div
-        onClick={() => setIsNotificationDrawerOpen(false)}
-        className="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
-      />
-
-      <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col">
-          {/* Top Bar */}
-          <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
-                <Bell className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-display font-black text-base text-slate-900">Notifications</h3>
-                <span className="text-xs text-slate-500">Live order & promo updates</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={markAllNotificationsRead}
-                title="Mark all as read"
-                className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-              >
-                <CheckCheck className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setIsNotificationDrawerOpen(false)}
-                className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="notifications-drawer-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md h-full bg-surface-50 border-l border-border shadow-floating flex flex-col focus:outline-none"
+      >
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Bell className="w-5 h-5 text-brand-700" />
+            <div>
+              <h2 id="notifications-drawer-title" className="text-base font-bold text-ink">
+                {isBn ? 'নোটিফিকেশন' : 'Notifications'}
+              </h2>
+              <p className="text-xs text-ink-muted tabular-nums">
+                {isBn
+                  ? `${unreadNotificationsCount}টি অপঠিত বার্তা`
+                  : `${unreadNotificationsCount} unread updates`}
+              </p>
             </div>
           </div>
 
-          {/* List */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {notifications.length === 0 ? (
-              <div className="py-16 text-center text-slate-400 text-xs">
-                No notifications right now
-              </div>
-            ) : (
-              notifications.map((n) => (
-                <div
-                  key={n.id}
-                  onClick={() => {
-                    if (n.actionView) {
-                      navigateTo(n.actionView);
-                      setIsNotificationDrawerOpen(false);
-                    }
-                  }}
-                  className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex gap-3 items-start ${
-                    n.isRead
-                      ? 'bg-white border-slate-100 hover:border-slate-200'
-                      : 'bg-brand-50/40 border-brand-100 shadow-xs'
-                  }`}
-                >
-                  <div className="w-8 h-8 rounded-xl bg-white border border-slate-100 shadow-xs flex items-center justify-center shrink-0 mt-0.5">
-                    {getIcon(n.type)}
-                  </div>
+          <button
+            type="button"
+            onClick={() => setIsNotificationDrawerOpen(false)}
+            aria-label={isBn ? 'বন্ধ করুন' : 'Close notifications'}
+            className="w-11 h-11 rounded-xl border border-border flex items-center justify-center text-ink-muted hover:text-ink"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1 mb-0.5">
-                      <span className="font-bold text-xs text-slate-900 line-clamp-1">{n.title}</span>
-                      <span className="text-[10px] text-slate-400 shrink-0">{n.time}</span>
-                    </div>
-                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">{n.message}</p>
-                  </div>
+        {unreadNotificationsCount > 0 && (
+          <div className="px-5 py-2.5 border-b border-border bg-surface-warm flex justify-end">
+            <button
+              type="button"
+              onClick={markAllNotificationsRead}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline min-h-[32px]"
+            >
+              <CheckCheck className="w-4 h-4" />
+              <span>{isBn ? 'সব পঠিত হিসেবে চিহ্নিত করুন' : 'Mark all as read'}</span>
+            </button>
+          </div>
+        )}
 
-                  {n.actionView && (
-                    <ChevronRight className="w-4 h-4 text-slate-300 shrink-0 mt-2" />
-                  )}
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-surface-warm">
+          {notifications.map((notif) => (
+            <button
+              key={notif.id}
+              type="button"
+              onClick={() => {
+                if (notif.actionView) navigateTo(notif.actionView);
+                setIsNotificationDrawerOpen(false);
+              }}
+              className={`w-full text-left p-4 rounded-xl border transition-colors ${notif.isRead
+                ? 'bg-surface-50 border-border'
+                : 'bg-brand-50/40 border-brand-200'
+                }`}
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-surface-100 border border-border flex items-center justify-center shrink-0 mt-0.5">
+                  {getIcon(notif.type)}
                 </div>
-              ))
-            )}
-          </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold text-ink leading-snug">{notif.title}</p>
+                    {!notif.isRead && (
+                      <span className="w-2 h-2 rounded-full bg-brand-600 shrink-0 mt-1.5" aria-hidden="true" />
+                    )}
+                  </div>
+                  <p className="text-xs text-ink-muted mt-1 leading-relaxed">{notif.message}</p>
+                  <p className="text-[11px] text-ink-subtle mt-1.5">{notif.time}</p>
+                </div>
+              </div>
+            </button>
+          ))}
         </div>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { ReviewModal } from './components/modals/ReviewModal';
 import { NotificationDrawer } from './components/modals/NotificationDrawer';
 import { Toast } from './components/common/Toast';
 import { RoleGateModal } from './components/modals/RoleGateModal';
+import { ConfirmationDialog } from './components/shared/ConfirmationDialog';
 
 // Views
 import { HomeView } from './components/views/HomeView';
@@ -29,9 +30,21 @@ import { RestaurantPartnerView } from './components/views/RestaurantPartnerView'
 import { RiderDeliveryView } from './components/views/RiderDeliveryView';
 
 const MainAppContent: React.FC = () => {
-  const { currentView, portalMode, roleGateState, setRoleGateState, handleRoleGateSuccess } = useKhabar();
+  const {
+    currentView,
+    portalMode,
+    roleGateState,
+    setRoleGateState,
+    handleRoleGateSuccess,
+    pendingBagSwitch,
+    confirmBagSwitch,
+    cancelBagSwitch,
+    language,
+  } = useKhabar();
 
-  const isCustomerPortal = portalMode === 'customer' && !['admin', 'partner', 'rider'].includes(currentView);
+  const isCustomerPortal =
+    portalMode === 'customer' && !['admin', 'partner', 'rider'].includes(currentView);
+  const isBn = language === 'bn';
 
   const renderCurrentView = () => {
     switch (currentView) {
@@ -69,7 +82,7 @@ const MainAppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface-50 text-slate-900 font-sans selection:bg-brand-500 selection:text-white">
+    <div className="min-h-screen flex flex-col bg-surface-warm text-ink font-sans selection:bg-brand-600 selection:text-white">
       {/* Toast Alert */}
       <Toast />
 
@@ -89,6 +102,24 @@ const MainAppContent: React.FC = () => {
       <AuthModal />
       <ReviewModal />
       <NotificationDrawer />
+
+      {/* Accessible Bag Replacement Confirmation */}
+      <ConfirmationDialog
+        isOpen={!!pendingBagSwitch}
+        title={isBn ? 'নতুন রেস্তোরাঁ থেকে ব্যাগ শুরু করবেন?' : 'Start a fresh bag?'}
+        description={
+          pendingBagSwitch
+            ? isBn
+              ? `আপনার ব্যাগে ${pendingBagSwitch.existingRestaurantName}-এর খাবার রয়েছে। ${pendingBagSwitch.restaurantName} থেকে অর্ডার করতে আগের আইটেমগুলো সরাতে হবে।`
+              : `Your bag already contains dishes from ${pendingBagSwitch.existingRestaurantName}. Replace them with dishes from ${pendingBagSwitch.restaurantName}?`
+            : ''
+        }
+        confirmText={isBn ? 'নতুন ব্যাগ শুরু করুন' : 'Replace bag'}
+        cancelText={isBn ? 'আগেরটাই রাখুন' : 'Keep current bag'}
+        isDestructive={false}
+        onConfirm={confirmBagSwitch}
+        onCancel={cancelBagSwitch}
+      />
 
       {/* Role Gate Authentication Modal for Privileged Portals */}
       <RoleGateModal

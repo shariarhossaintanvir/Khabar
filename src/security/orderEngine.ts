@@ -3,7 +3,7 @@
  * Strictly computes pricing server-side, validates catalog items, and enforces role-based state transitions.
  */
 
-import { RESTAURANTS, MenuItem, AddOnOption } from '../data/khabarData';
+import { RESTAURANTS, Restaurant, MenuItem, AddOnOption } from '../data/khabarData';
 import { couponEngine } from './couponEngine';
 import { auditLogger } from './auditLogger';
 import { generateSecureNumericOTP, timingSafeEqual } from './crypto';
@@ -44,7 +44,8 @@ class OrderEngineService {
     clientCartItems: CartItem[],
     couponCode: string | null | undefined,
     baseDeliveryFee: number,
-    customerPhone: string
+    customerPhone: string,
+    catalog: Restaurant[] = RESTAURANTS
   ): { success: boolean; totals?: AuthoritativeOrderTotals; error?: string } {
     if (!clientCartItems || clientCartItems.length === 0) {
       return { success: false, error: 'Your food cart is empty' };
@@ -53,9 +54,9 @@ class OrderEngineService {
     const verifiedItems: CartItem[] = [];
     let authoritativeSubtotal = 0;
 
-    // Verify every single item and add-on against the authoritative restaurant data
+    // Verify every single item, size upgrade, and add-on against the authoritative restaurant data
     for (const clientItem of clientCartItems) {
-      const restaurant = RESTAURANTS.find((r) => r.id === clientItem.restaurantId);
+      const restaurant = catalog.find((r) => r.id === clientItem.restaurantId);
       if (!restaurant) {
         return { success: false, error: `Invalid restaurant specified: ${clientItem.restaurantId}` };
       }
@@ -65,12 +66,16 @@ class OrderEngineService {
         return { success: false, error: `Menu item "${clientItem.menuItem.name}" is no longer available` };
       }
 
-      if (!authoritativeDish.isAvailable) {
+      if (authoritativeDish.isAvailable === false) {
         return { success: false, error: `Menu item "${authoritativeDish.name}" is currently sold out` };
       }
 
       // Validate quantity is safe positive integer
       const quantity = Math.max(1, Math.min(50, Math.floor(Number(clientItem.quantity) || 1)));
+
+      // Authoritative size option surcharge computation
+      const matchedSize = authoritativeDish.sizes?.find((s) => s.name === clientItem.selectedSize);
+      const verifiedSizeExtraPrice = matchedSize ? matchedSize.extraPrice : 0;
 
       // Authoritative add-on price computation
       let verifiedAddOnTotal = 0;
@@ -78,7 +83,6 @@ class OrderEngineService {
 
       if (clientItem.selectedAddOns && Array.isArray(clientItem.selectedAddOns)) {
         for (const clientAddOn of clientItem.selectedAddOns) {
-          // If dish defines add-ons, match against them; otherwise fallback to safe lookup
           const authoritativeAddOn = authoritativeDish.addOns?.find((a) => a.id === clientAddOn.id);
           const price = authoritativeAddOn ? authoritativeAddOn.price : clientAddOn.price;
           verifiedAddOnTotal += price;
@@ -90,7 +94,7 @@ class OrderEngineService {
         }
       }
 
-      const verifiedSinglePrice = authoritativeDish.price + verifiedAddOnTotal;
+      const verifiedSinglePrice = authoritativeDish.price + verifiedSizeExtraPrice + verifiedAddOnTotal;
       const itemTotal = verifiedSinglePrice * quantity;
       authoritativeSubtotal += itemTotal;
 

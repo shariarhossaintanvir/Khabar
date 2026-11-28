@@ -7,6 +7,13 @@
 import { PROMO_COUPONS, PromoCoupon } from '../data/khabarData';
 import { auditLogger } from './auditLogger';
 
+export type CouponErrorCode =
+  | 'COUPON_INVALID'
+  | 'COUPON_INACTIVE'
+  | 'COUPON_EXPIRED'
+  | 'COUPON_MIN_SUBTOTAL'
+  | 'COUPON_ALREADY_REDEEMED';
+
 export interface CouponRedemptionRecord {
   couponCode: string;
   customerPhone: string;
@@ -31,6 +38,7 @@ class CouponEngineService {
     calculatedDiscount: number;
     isFreeDelivery: boolean;
     error?: string;
+    errorCode?: CouponErrorCode;
   } {
     const cleanCode = code.trim().toUpperCase();
     const coupon = PROMO_COUPONS.find((c) => c.code === cleanCode);
@@ -47,18 +55,36 @@ class CouponEngineService {
         severity: 'INFO',
         details: { reason: 'Coupon code does not exist' },
       });
-      return { isValid: false, calculatedDiscount: 0, isFreeDelivery: false, error: 'Invalid or unrecognized coupon code.' };
+      return {
+        isValid: false,
+        calculatedDiscount: 0,
+        isFreeDelivery: false,
+        error: 'Invalid or unrecognized coupon code.',
+        errorCode: 'COUPON_INVALID',
+      };
     }
 
     if (coupon.status !== 'AVAILABLE') {
-      return { isValid: false, calculatedDiscount: 0, isFreeDelivery: false, error: `Coupon ${coupon.code} is currently inactive or expired.` };
+      return {
+        isValid: false,
+        calculatedDiscount: 0,
+        isFreeDelivery: false,
+        error: `Coupon ${coupon.code} is currently inactive or expired.`,
+        errorCode: 'COUPON_INACTIVE',
+      };
     }
 
     // Check expiration date
     const now = new Date();
     const expiry = new Date(coupon.validUntil);
     if (!isNaN(expiry.getTime()) && now > expiry) {
-      return { isValid: false, calculatedDiscount: 0, isFreeDelivery: false, error: `Coupon ${coupon.code} expired on ${coupon.validUntil}.` };
+      return {
+        isValid: false,
+        calculatedDiscount: 0,
+        isFreeDelivery: false,
+        error: `Coupon ${coupon.code} expired on ${coupon.validUntil}.`,
+        errorCode: 'COUPON_EXPIRED',
+      };
     }
 
     // Check minimum order subtotal requirement
@@ -68,6 +94,7 @@ class CouponEngineService {
         calculatedDiscount: 0,
         isFreeDelivery: false,
         error: `Minimum order subtotal of ৳${coupon.minOrder} required for coupon ${coupon.code}.`,
+        errorCode: 'COUPON_MIN_SUBTOTAL',
       };
     }
 
@@ -93,6 +120,7 @@ class CouponEngineService {
           calculatedDiscount: 0,
           isFreeDelivery: false,
           error: `Coupon ${coupon.code} has already been redeemed for this account. Single-use only.`,
+          errorCode: 'COUPON_ALREADY_REDEEMED',
         };
       }
     }
@@ -147,6 +175,13 @@ class CouponEngineService {
       severity: 'INFO',
       details: { orderId, discountAmount },
     });
+  }
+
+  /**
+   * Read-only view of recorded redemptions for audit and testing
+   */
+  public getRedemptions(): readonly CouponRedemptionRecord[] {
+    return this.redemptions;
   }
 }
 

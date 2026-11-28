@@ -8,63 +8,74 @@ export default {
     extend: {
       colors: {
         brand: {
-          50: '#fff4f2',
-          100: '#ffe6e1',
-          200: '#ffcfc6',
-          300: '#ffab9d',
-          400: '#ff7b65',
-          500: '#ff5a36', // Warm coral
-          600: '#ff4d2e', // Primary KHABAR Brand Color (Warm Coral / Red-Orange)
-          700: '#e03e22',
-          800: '#b83019',
-          900: '#942917',
-          DEFAULT: '#ff4d2e',
+          50: '#fdf2ef',
+          100: '#fbe2dc',
+          200: '#f7c5b9',
+          300: '#f09c89',
+          400: '#e76f56',
+          500: '#ff4d2e',
+          600: '#d6381c', // Accessible warm coral (4.73:1 with white text)
+          700: '#b82f16', // High-contrast coral ink on warm cream
+          800: '#942613',
+          900: '#762112',
+          DEFAULT: '#d6381c',
         },
         charcoal: {
-          50: '#f6f7f9',
-          100: '#eceef2',
-          200: '#d5dae2',
-          300: '#b1bccb',
-          400: '#8696ad',
-          500: '#647590',
-          600: '#4e5d75',
-          700: '#3f4b5e',
-          800: '#1f242d', // Secondary deep charcoal
-          900: '#16191e', // Darkest charcoal
-          DEFAULT: '#16191e',
+          50: '#f6f5f3',
+          100: '#ebe8e3',
+          200: '#d8d2c9',
+          300: '#bab1a4',
+          400: '#968c7d',
+          500: '#756c5f',
+          600: '#5a5248',
+          700: '#423c34',
+          800: '#2a2620',
+          900: '#1f1b16',
+          DEFAULT: '#1f1b16',
         },
         surface: {
-          warm: '#faf9f5', // Warm cream background
-          50: '#ffffff',
-          100: '#f8f9fa',
-          200: '#f1f3f5',
-          300: '#e9ecef',
-          400: '#dee2e6',
+          warm: '#f7f4ee', // Warm paper background
+          50: '#fdfcfa',   // Primary card surface
+          100: '#f2ede4',  // Raised control / input surface
+          200: '#e6dfd3',  // Subtle divider
+          300: '#d7cec0',
+          400: '#c3b8a7',
         },
         ink: {
-          DEFAULT: '#16191e',
-          light: '#2d3748',
-          muted: '#64748b',
-          faint: '#94a3b8',
+          DEFAULT: '#1f1b16',   // Primary espresso charcoal
+          light: '#4a433b',     // Secondary body text
+          muted: '#6b6257',     // Muted meta text (>= 5.0:1 on #f7f4ee / #fdfcfa)
+          subtle: '#786e62',    // Subtle secondary label (>= 4.5:1 on #f7f4ee / #fdfcfa)
+          faint: '#8a8074',
+        },
+        border: {
+          DEFAULT: 'rgba(31, 27, 22, 0.11)',
+          strong: 'rgba(31, 27, 22, 0.22)',
         },
       },
       fontFamily: {
-        sans: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', '"Inter"', 'system-ui', 'sans-serif'],
-        bengali: ['"Hind Siliguri"', '"Noto Sans Bengali"', '"Inter"', 'sans-serif'],
+        sans: ['"DM Sans"', '"Hind Siliguri"', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Plus Jakarta Sans"', '"Hind Siliguri"', 'system-ui', 'sans-serif'],
+        bengali: ['"Hind Siliguri"', '"Noto Sans Bengali"', '"DM Sans"', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
-        'card': '0 2px 10px -2px rgba(22, 25, 30, 0.05), 0 1px 4px -1px rgba(22, 25, 30, 0.03)',
-        'card-hover': '0 14px 28px -4px rgba(22, 25, 30, 0.1), 0 4px 10px -2px rgba(22, 25, 30, 0.04)',
-        'modal': '0 20px 40px -8px rgba(22, 25, 30, 0.25)',
-        'brand': '0 8px 20px -4px rgba(255, 77, 46, 0.35)',
+        'xs': '0 1px 2px rgba(31, 27, 22, 0.04)',
+        'card': '0 1px 2px rgba(31, 27, 22, 0.05)',
+        'card-hover': '0 4px 12px rgba(31, 27, 22, 0.08)',
+        'modal': '0 12px 32px -4px rgba(31, 27, 22, 0.16)',
+        'popover': '0 8px 24px rgba(31, 27, 22, 0.10)',
+        'floating': '0 14px 36px rgba(31, 27, 22, 0.14)',
       },
       borderRadius: {
-        'xl': '0.75rem',
-        '2xl': '1rem',
-        '3xl': '1.5rem',
+        'xl': '0.625rem',
+        '2xl': '0.875rem',
+        '3xl': '1.125rem',
+      },
+      transitionTimingFunction: {
+        'craft': 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
     },
   },
   plugins: [],
-}
+};

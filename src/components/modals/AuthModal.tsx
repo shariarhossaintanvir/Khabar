@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { X, Smartphone, Mail, Lock, User, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
+import { KeyRound, Lock, Mail, Phone, User, X } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export const AuthModal: React.FC = () => {
   const {
@@ -12,373 +13,315 @@ export const AuthModal: React.FC = () => {
     registerCustomer,
     requestOTP,
     verifyOTP,
+    language,
     showToast,
   } = useKhabar();
 
-  const [identifier, setIdentifier] = useState('tanvir@khabar.com');
-  const [password, setPassword] = useState('Khabar@2026');
-  const [name, setName] = useState('Tanvir Ahmed');
-  const [otpCode, setOtpCode] = useState(['', '', '', '']);
+  const isBn = language === 'bn';
+  const dialogRef = useDialogA11y<HTMLDivElement>(isAuthModalOpen, () => setIsAuthModalOpen(false));
+
+  const [name, setName] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSentPreview, setOtpSentPreview] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!isAuthModalOpen) return null;
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
+  const handleClose = () => {
+    setErrorMsg(null);
+    setIsAuthModalOpen(false);
+  };
 
-    if (!identifier.trim() || !password.trim()) {
-      setErrorMessage('Please enter your email or mobile number, and password.');
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    if (authMode === 'login') {
+      if (!identifier.trim() || !password) {
+        setErrorMsg(
+          isBn ? 'ইমেইল বা ফোন এবং পাসওয়ার্ড দিন।' : 'Enter your email or phone number and password.'
+        );
+        return;
+      }
+      setIsSubmitting(true);
+      const res = await loginWithPassword(identifier.trim(), password);
+      setIsSubmitting(false);
+      if (res.success) {
+        handleClose();
+      } else {
+        setErrorMsg(res.error || (isBn ? 'লগইন ব্যর্থ হয়েছে।' : 'Sign in failed.'));
+      }
       return;
     }
 
-    setIsSubmitting(true);
-    const result = await loginWithPassword(identifier, password);
-    setIsSubmitting(false);
+    if (authMode === 'signup') {
+      if (name.trim().length < 2 || !identifier.trim() || password.length < 6) {
+        setErrorMsg(
+          isBn
+            ? 'নাম, মোবাইল নম্বর এবং অন্তত ৬ অক্ষরের পাসওয়ার্ড দিন।'
+            : 'Enter your name, valid phone number, and a password (6+ characters).'
+        );
+        return;
+      }
+      setIsSubmitting(true);
+      const res = await registerCustomer(name.trim(), identifier.trim(), password);
+      setIsSubmitting(false);
+      if (res.success) {
+        handleClose();
+      } else {
+        setErrorMsg(res.error || (isBn ? 'অ্যাকাউন্ট তৈরি করা যায়নি।' : 'Could not create account.'));
+      }
+      return;
+    }
 
-    if (result.success) {
-      showToast(`Welcome back, ${result.user?.name}!`);
-      setIsAuthModalOpen(false);
+    // OTP Flow
+    if (!otpSentPreview) {
+      if (!identifier.trim()) {
+        setErrorMsg(isBn ? 'মোবাইল নম্বর লিখুন।' : 'Enter your phone number to request a demo OTP.');
+        return;
+      }
+      const res = requestOTP(identifier.trim());
+      if (res.success) {
+        setOtpSentPreview(res.otpPreview || '4821');
+        showToast(res.message || 'Demo OTP generated', 'info');
+      } else {
+        setErrorMsg(res.error || (isBn ? 'ওটিপি পাঠানো যায়নি।' : 'Could not generate OTP.'));
+      }
     } else {
-      setErrorMessage(result.error || 'Invalid credentials.');
+      const res = verifyOTP(identifier.trim(), otpCode.trim());
+      if (res.success) {
+        handleClose();
+      } else {
+        setErrorMsg(res.error || (isBn ? 'ভুল ওটিপি কোড।' : 'Invalid OTP code.'));
+      }
     }
   };
 
-  const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    if (!name.trim() || !identifier.trim() || !password.trim()) {
-      setErrorMessage('All fields are required.');
-      return;
-    }
-
-    setIsSubmitting(true);
-    const result = await registerCustomer(name, identifier, password);
-    setIsSubmitting(false);
-
-    if (result.success) {
-      showToast('Account created successfully! Welcome to KHABAR.');
-      setIsAuthModalOpen(false);
-    } else {
-      setErrorMessage(result.error || 'Registration failed.');
-    }
-  };
-
-  const handleSendOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    if (!identifier.trim()) {
-      setErrorMessage('Please enter your mobile number or email to receive OTP.');
-      return;
-    }
-
-    const res = requestOTP(identifier);
-    if (!res.success) {
-      setErrorMessage(res.error || 'Failed to send verification code.');
-      return;
-    }
-
-    setAuthMode('otp');
-    if (res.otpPreview) {
-      const digits = res.otpPreview.split('');
-      setOtpCode(digits);
-      showToast(`Verification code sent to ${identifier} (Code: ${digits.join(' ')})`, 'success');
-    } else {
-      showToast(res.message || `Verification code sent to ${identifier}`);
-    }
-  };
-
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    const fullOtp = otpCode.join('');
-
-    if (fullOtp.length !== 4) {
-      setErrorMessage('Please enter the complete 4-digit code.');
-      return;
-    }
-
-    setIsSubmitting(true);
-    const result = verifyOTP(identifier, fullOtp);
-    setIsSubmitting(false);
-
-    if (result.success) {
-      showToast('Mobile verified successfully! Welcome to KHABAR.');
-      setIsAuthModalOpen(false);
-    } else {
-      setErrorMessage(result.error || 'Verification failed. Please check the code.');
-    }
+  const fillDemoCustomer = () => {
+    setAuthMode('login');
+    setIdentifier('tanvir@khabar.com');
+    setPassword('Khabar@2026');
+    setErrorMsg(null);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden">
-        {/* Header */}
-        <div className="p-6 pb-4 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center font-display font-black text-sm">
-              KH
-            </div>
-            <div>
-              <h3 className="font-display font-black text-lg text-slate-900">
-                {authMode === 'login' && 'Welcome Back to KHABAR'}
-                {authMode === 'signup' && 'Create Your KHABAR Account'}
-                {authMode === 'otp' && 'Enter Verification Code'}
-              </h3>
-              <p className="text-xs text-slate-500">
-                {authMode === 'login' && 'Log in with verified PBKDF2 hashed credentials'}
-                {authMode === 'signup' && 'Sign up in 30 seconds to enjoy 20% OFF first order'}
-                {authMode === 'otp' && `Sent 4-digit OTP to ${identifier}`}
-              </p>
-            </div>
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/45"
+      onClick={handleClose}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-surface-50 border border-border shadow-floating overflow-hidden focus:outline-none"
+      >
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+          <div>
+            <h2 id="auth-modal-title" className="text-lg font-bold text-ink">
+              {authMode === 'signup'
+                ? isBn
+                  ? 'নতুন অ্যাকাউন্ট'
+                  : 'Create account'
+                : authMode === 'otp'
+                  ? isBn
+                    ? 'ওটিপি দিয়ে লগইন'
+                    : 'Sign in with OTP'
+                  : isBn
+                    ? 'খাবার-এ সাইন ইন করুন'
+                    : 'Sign in to Khabar'}
+            </h2>
+            <p className="text-xs text-ink-muted mt-0.5">
+              {isBn ? 'লোকাল ডেমো সেশন অথেনটিকেশন' : 'Local demo session authentication'}
+            </p>
           </div>
           <button
-            onClick={() => setIsAuthModalOpen(false)}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+            type="button"
+            onClick={handleClose}
+            aria-label={isBn ? 'বন্ধ করুন' : 'Close dialog'}
+            className="w-11 h-11 rounded-xl border border-border flex items-center justify-center text-ink-muted hover:text-ink"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Content Body */}
-        <div className="p-6 space-y-4">
-          {errorMessage && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-              <span>{errorMessage}</span>
+        {/* Tabs */}
+        <div className="px-5 pt-4 flex gap-2" role="tablist">
+          {[
+            { id: 'login' as const, en: 'Password', bn: 'পাসওয়ার্ড' },
+            { id: 'otp' as const, en: 'Phone OTP', bn: 'ওটিপি' },
+            { id: 'signup' as const, en: 'Sign up', bn: 'নিবন্ধন' },
+          ].map((tab) => {
+            const active = authMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setAuthMode(tab.id);
+                  setErrorMsg(null);
+                  setOtpSentPreview(null);
+                }}
+                className={`flex-1 min-h-[38px] rounded-xl text-xs font-semibold border transition-colors ${active
+                    ? 'bg-ink text-surface-50 border-ink'
+                    : 'bg-surface-warm text-ink-muted border-border hover:text-ink'
+                  }`}
+              >
+                {isBn ? tab.bn : tab.en}
+              </button>
+            );
+          })}
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-4" noValidate>
+          {authMode === 'signup' && (
+            <div>
+              <label htmlFor="auth-name" className="block text-xs font-semibold text-ink mb-1.5">
+                {isBn ? 'পূর্ণ নাম' : 'Full name'}
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="auth-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Tanvir Ahmed"
+                  className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-border bg-surface-warm text-sm text-ink focus:outline-none focus:border-brand-600"
+                />
+              </div>
             </div>
           )}
 
-          {authMode === 'login' && (
-            <form onSubmit={handleLogin} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Mobile Number or Email
-                </label>
-                <div className="relative flex items-center">
-                  <span className="absolute left-3 text-slate-400">
-                    <Smartphone className="w-4 h-4" />
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="e.g. tanvir@khabar.com or 01712-345678"
-                    className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-                  />
-                </div>
+          <div>
+            <label htmlFor="auth-identifier" className="block text-xs font-semibold text-ink mb-1.5">
+              {authMode === 'login'
+                ? isBn
+                  ? 'ইমেইল বা মোবাইল নম্বর'
+                  : 'Email or phone number'
+                : isBn
+                  ? 'বাংলাদেশি মোবাইল নম্বর'
+                  : 'Bangladesh phone number'}
+            </label>
+            <div className="relative">
+              {authMode === 'login' ? (
+                <Mail className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
+              ) : (
+                <Phone className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
+              )}
+              <input
+                id="auth-identifier"
+                type="text"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder={authMode === 'login' ? 'tanvir@khabar.com' : '01712345678'}
+                className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-border bg-surface-warm text-sm text-ink focus:outline-none focus:border-brand-600"
+              />
+            </div>
+          </div>
+
+          {authMode !== 'otp' && (
+            <div>
+              <label htmlFor="auth-password" className="block text-xs font-semibold text-ink mb-1.5">
+                {isBn ? 'পাসওয়ার্ড' : 'Password'}
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="auth-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-border bg-surface-warm text-sm text-ink focus:outline-none focus:border-brand-600"
+                />
               </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-slate-700">Password</label>
-                  <button
-                    type="button"
-                    onClick={() => showToast('Password reset link sent to registered email.', 'info')}
-                    className="text-[11px] font-semibold text-brand-600 hover:underline"
-                  >
-                    Forgot Password?
-                  </button>
-                </div>
-                <div className="relative flex items-center">
-                  <span className="absolute left-3 text-slate-400">
-                    <Lock className="w-4 h-4" />
-                  </span>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50"
-              >
-                <span>{isSubmitting ? 'Verifying Credentials...' : 'Log In to KHABAR'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <div className="relative my-4 text-center">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200" />
-                </div>
-                <span className="relative bg-white px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Or One-Time Code
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSendOtp}
-                className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition-all flex items-center justify-center gap-2"
-              >
-                <Smartphone className="w-4 h-4 text-emerald-600" />
-                <span>Login with Dynamic OTP Code</span>
-              </button>
-
-              <div className="pt-2 text-center text-xs text-slate-500">
-                Don't have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorMessage(null);
-                    setAuthMode('signup');
-                  }}
-                  className="font-bold text-brand-600 hover:underline"
-                >
-                  Sign Up Free
-                </button>
-              </div>
-            </form>
+            </div>
           )}
 
-          {authMode === 'signup' && (
-            <form onSubmit={handleSignup} className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
-                <div className="relative flex items-center">
-                  <span className="absolute left-3 text-slate-400">
-                    <User className="w-4 h-4" />
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Tanvir Ahmed"
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-brand-500"
-                  />
-                </div>
+          {authMode === 'otp' && otpSentPreview && (
+            <div className="space-y-2">
+              <div className="px-3 py-2 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-800">
+                {isBn ? 'ডেমো ওটিপি কোড:' : 'Demo OTP code:'}{' '}
+                <strong className="font-mono">{otpSentPreview}</strong>
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Bangladeshi Mobile Number</label>
-                <div className="relative flex items-center">
-                  <span className="absolute left-3 text-slate-400">
-                    <Smartphone className="w-4 h-4" />
-                  </span>
-                  <input
-                    type="tel"
-                    required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="01712-345678"
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-brand-500"
-                  />
-                </div>
+              <label htmlFor="auth-otp" className="block text-xs font-semibold text-ink">
+                {isBn ? '৪ সংখ্যার ওটিপি লিখুন' : 'Enter 4-digit OTP'}
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="auth-otp"
+                  type="text"
+                  inputMode="numeric"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  placeholder="4821"
+                  className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-border bg-surface-warm font-mono text-sm text-ink focus:outline-none focus:border-brand-600"
+                />
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Create Password (Min 8 chars, letters & numbers)</label>
-                <div className="relative flex items-center">
-                  <span className="absolute left-3 text-slate-400">
-                    <Lock className="w-4 h-4" />
-                  </span>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-brand-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2 pt-1 text-[11px] text-slate-500">
-                <input type="checkbox" defaultChecked className="mt-0.5 rounded text-brand-600 focus:ring-brand-500" />
-                <span>
-                  I agree to KHABAR's{' '}
-                  <span className="text-brand-600 font-semibold underline">Terms of Service</span> and{' '}
-                  <span className="text-brand-600 font-semibold underline">Privacy Policy</span>.
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50"
-              >
-                <span>{isSubmitting ? 'Securing Account...' : 'Create Account with PBKDF2'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <div className="pt-2 text-center text-xs text-slate-500">
-                Already registered?{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorMessage(null);
-                    setAuthMode('login');
-                  }}
-                  className="font-bold text-brand-600 hover:underline"
-                >
-                  Log In
-                </button>
-              </div>
-            </form>
+            </div>
           )}
 
-          {authMode === 'otp' && (
-            <form onSubmit={handleVerifyOtp} className="space-y-4 text-center">
-              <div className="w-12 h-12 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-
-              <p className="text-xs text-slate-500">
-                Enter the dynamic 4-digit code dispatched to your mobile.
-              </p>
-
-              <div className="flex justify-center gap-3 py-2">
-                {otpCode.map((digit, idx) => (
-                  <input
-                    key={idx}
-                    type="text"
-                    maxLength={1}
-                    value={digit}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const next = [...otpCode];
-                      next[idx] = val;
-                      setOtpCode(next);
-                    }}
-                    className="w-12 h-12 text-center font-display font-black text-xl rounded-xl border-2 border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 bg-slate-50"
-                  />
-                ))}
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{isSubmitting ? 'Verifying OTP...' : 'Confirm & Enter KHABAR'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setErrorMessage(null);
-                  setAuthMode('login');
-                }}
-                className="text-xs text-slate-500 hover:text-slate-800"
-              >
-                Back to Standard Login
-              </button>
-            </form>
+          {errorMsg && (
+            <p role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+              {errorMsg}
+            </p>
           )}
-        </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleClose}
+              className="min-h-[44px] px-4 rounded-xl border border-border bg-surface-50 text-sm font-semibold text-ink hover:border-border-strong transition-colors"
+            >
+              {isBn ? 'বাতিল' : 'Cancel'}
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex-1 min-h-[46px] rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition-colors disabled:opacity-60"
+            >
+              {isSubmitting
+                ? isBn
+                  ? 'অপেক্ষা করুন...'
+                  : 'Please wait...'
+                : authMode === 'signup'
+                ? isBn
+                  ? 'অ্যাকাউন্ট তৈরি করুন'
+                  : 'Create account'
+                : authMode === 'otp'
+                ? otpSentPreview
+                  ? isBn
+                    ? 'যাচাই করে সাইন ইন'
+                    : 'Verify & sign in'
+                  : isBn
+                  ? 'ডেমো ওটিপি পাঠান'
+                  : 'Send demo OTP'
+                : isBn
+                ? 'সাইন ইন করুন'
+                : 'Sign in'}
+            </button>
+          </div>
+
+          <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-xs text-ink-muted">
+            <span className="truncate">tanvir@khabar.com · Khabar@2026</span>
+            <button
+              type="button"
+              onClick={fillDemoCustomer}
+              className="font-semibold text-brand-700 hover:underline shrink-0"
+            >
+              {isBn ? 'ডেমো তথ্য বসান' : 'Use demo customer'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

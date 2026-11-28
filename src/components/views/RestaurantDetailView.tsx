@@ -8,28 +8,27 @@ import {
   Share2,
   Plus,
   Search,
-  Check,
-  ShieldCheck,
   Flame,
   Calendar,
-  Sparkles,
-  ThumbsUp,
   MessageSquare,
+  ArrowLeft,
 } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
 import { MenuItem, RESTAURANTS } from '../../data/khabarData';
+import { FoodImage } from '../common/FoodImage';
 
 export const RestaurantDetailView: React.FC = () => {
   const {
     activeRestaurant,
     openFoodModal,
-    addToCart,
     toggleFavoriteRestaurant,
     isRestaurantFavorited,
     formatBDT,
     showToast,
     navigateTo,
     restaurants,
+    language,
+    t,
   } = useKhabar();
 
   const [activeCategory, setActiveCategory] = useState<string>('All');
@@ -37,380 +36,343 @@ export const RestaurantDetailView: React.FC = () => {
 
   const restaurant = activeRestaurant || restaurants[0] || RESTAURANTS[0];
   const isFav = isRestaurantFavorited(restaurant.id);
+  const isBn = language === 'bn';
 
   const handleShare = () => {
     navigator.clipboard?.writeText(window.location.href);
-    showToast('Restaurant link copied to clipboard!');
+    showToast(isBn ? 'রেস্তোরাঁর লিংক কপি হয়েছে' : 'Restaurant link copied');
   };
 
-  // Filter items by category & search
   const filteredMenuItems = restaurant.menuItems.filter((item) => {
     const matchesSearch =
       item.name.toLowerCase().includes(menuSearch.toLowerCase()) ||
       item.bengaliName.includes(menuSearch) ||
       item.description.toLowerCase().includes(menuSearch.toLowerCase());
-    const matchesCat = activeCategory === 'All' || item.category.toLowerCase().includes(activeCategory.toLowerCase());
+    const matchesCat =
+      activeCategory === 'All' || item.category.toLowerCase().includes(activeCategory.toLowerCase());
     return matchesSearch && matchesCat;
   });
 
   const allCategories = ['All', ...restaurant.menuCategories];
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-20">
-      {/* 1. RESTAURANT HEADER BANNER */}
-      <div className="bg-white border-b border-slate-200">
+    <div className="min-h-screen bg-surface-warm pb-28 md:pb-16">
+      {/* 1. RESTAURANT HEADER */}
+      <div className="bg-surface-50 border-b border-ink/10">
         <div className="max-w-7xl mx-auto">
           {/* Cover Photo */}
-          <div className="relative h-56 sm:h-72 w-full bg-slate-100 overflow-hidden sm:rounded-b-3xl">
-            <img
+          <div className="relative h-36 sm:h-52 w-full bg-surface-100 overflow-hidden sm:rounded-b-2xl">
+            <FoodImage
               src={restaurant.coverImage}
-              alt={restaurant.name}
+              alt={isBn ? restaurant.bengaliName : restaurant.name}
+              loading="eager"
               className="w-full h-full object-cover"
-              onError={(e) => {
-                e.currentTarget.src = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1200&auto=format&fit=crop&q=80';
-              }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-charcoal-900/65 via-charcoal-900/10 to-transparent" />
 
-            {/* Back button */}
             <button
+              type="button"
               onClick={() => navigateTo('restaurants')}
-              className="absolute top-4 left-4 z-10 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md text-xs font-bold text-slate-800 hover:bg-white shadow transition-transform active:scale-95"
+              className="absolute top-3.5 left-3.5 z-10 inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-surface-50/95 text-xs font-medium text-ink hover:bg-white border border-ink/10 transition-colors"
             >
-              ← Back
+              <ArrowLeft className="w-4 h-4 stroke-[1.75]" />
+              <span>{t.backLabel}</span>
             </button>
 
-            {/* Quick Actions (Share & Favorite) */}
-            <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+            <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
               <button
+                type="button"
                 onClick={handleShare}
-                className="w-9 h-9 rounded-full bg-white/95 backdrop-blur-md text-slate-700 hover:bg-white flex items-center justify-center shadow transition-colors"
-                title="Share"
+                aria-label={isBn ? 'শেয়ার করুন' : 'Share restaurant'}
+                className="w-10 h-10 rounded-xl bg-surface-50/95 text-ink hover:bg-white border border-ink/10 flex items-center justify-center transition-colors"
               >
-                <Share2 className="w-4 h-4" />
+                <Share2 className="w-4 h-4 stroke-[1.5]" />
               </button>
               <button
+                type="button"
                 onClick={() => toggleFavoriteRestaurant(restaurant.id)}
-                className="w-9 h-9 rounded-full bg-white/95 backdrop-blur-md text-slate-700 hover:text-brand-600 flex items-center justify-center shadow transition-colors"
-                title="Favorite"
+                aria-label={isFav ? 'Remove from favorites' : 'Save to favorites'}
+                aria-pressed={isFav}
+                className="w-10 h-10 rounded-xl bg-surface-50/95 text-ink hover:text-brand-600 border border-ink/10 flex items-center justify-center transition-colors"
               >
-                <Heart className={`w-4 h-4 ${isFav ? 'fill-brand-600 text-brand-600' : ''}`} />
+                <Heart className={`w-4 h-4 stroke-[1.75] ${isFav ? 'fill-brand-600 text-brand-600' : ''}`} />
               </button>
             </div>
 
-            {/* Offer badge on cover */}
             {restaurant.offerText && (
-              <div className="absolute bottom-4 left-4 sm:left-8">
-                <span className="text-xs sm:text-sm font-black text-white bg-brand-600 px-3.5 py-1 rounded-xl shadow-md">
-                  🎉 {restaurant.offerText}
+              <div className="absolute bottom-3.5 left-4 sm:left-6">
+                <span className="text-xs font-medium text-white bg-brand-600 px-3 py-1 rounded-lg">
+                  {restaurant.offerText}
                 </span>
               </div>
             )}
           </div>
 
-          {/* Details Bar */}
-          <div className="px-4 sm:px-8 py-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1.5">
+          {/* Info & Delivery Bar */}
+          <div className="px-4 sm:px-6 py-4 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="font-display font-black text-2xl sm:text-3xl text-slate-900">
-                  {restaurant.name}
+                <h1 className={`font-display font-semibold text-2xl sm:text-3xl text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+                  {isBn ? restaurant.bengaliName : restaurant.name}
                 </h1>
-                <span className="font-bengali text-sm text-brand-600 font-bold bg-brand-50 px-2.5 py-0.5 rounded-lg border border-brand-200">
-                  {restaurant.bengaliName}
+                <span className="font-bengali text-sm text-ink-muted">
+                  {isBn ? restaurant.name : restaurant.bengaliName}
                 </span>
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    restaurant.isOpen
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-rose-100 text-rose-800'
-                  }`}
+                  className={`text-xs font-medium px-2 py-0.5 rounded-md border ${restaurant.isOpen
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-rose-50 text-rose-800 border-rose-200'
+                    }`}
                 >
-                  {restaurant.isOpen ? 'OPEN NOW' : 'CLOSED'}
+                  {restaurant.isOpen ? t.openNow : t.closedNow}
                 </span>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-ink-light max-w-2xl leading-relaxed">
                 {restaurant.aboutText}
               </p>
 
-              <div className="flex items-center gap-3 text-xs text-slate-500 pt-1 flex-wrap">
-                <span className="flex items-center gap-1 font-bold text-slate-900">
-                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  {restaurant.rating} ★ · {(restaurant.reviewsCount / 1000).toFixed(1)}K+ reviews
+              <div className="flex items-center gap-3 text-xs text-ink-muted pt-1 flex-wrap tabular-nums">
+                <span className="inline-flex items-center gap-1 font-medium text-ink">
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500 stroke-[1.5]" />
+                  <span>{restaurant.rating}</span>
+                  <span className="text-ink-muted font-normal">
+                    ({restaurant.reviewsCount.toLocaleString()} {isBn ? 'রিভিউ' : 'reviews'})
+                  </span>
                 </span>
-                <span>•</span>
-                <span className="font-medium text-slate-700">
-                  {restaurant.cuisine.join(', ')}
-                </span>
-                <span>•</span>
-                <span className="flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  {restaurant.address}
+                <span>·</span>
+                <span>{restaurant.cuisine.join(', ')}</span>
+                <span>·</span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 stroke-[1.5]" />
+                  <span>{restaurant.address}</span>
                 </span>
               </div>
             </div>
 
-            {/* Delivery Stats & Dine-in Reservation CTA */}
-            <div className="flex items-center gap-3 bg-slate-50 p-3 sm:p-4 rounded-2xl border border-slate-100 shrink-0">
-              <div className="text-center px-2 sm:px-3 border-r border-slate-200">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Est. Time</span>
-                <span className="font-display font-bold text-xs sm:text-sm text-slate-900 flex items-center justify-center gap-1 mt-0.5">
-                  <Clock className="w-3.5 h-3.5 text-slate-500" />
+            <div className="flex items-center justify-between sm:justify-start gap-3 bg-surface-warm p-3 rounded-xl border border-ink/10 shrink-0 tabular-nums">
+              <div className="px-2.5 border-r border-ink/10">
+                <span className="text-xs text-ink-muted block">{isBn ? 'সময়' : 'Est. time'}</span>
+                <span className="font-medium text-xs sm:text-sm text-ink inline-flex items-center gap-1 mt-0.5">
+                  <Clock className="w-3.5 h-3.5 text-ink-muted stroke-[1.5]" />
                   {restaurant.deliveryTime}
                 </span>
               </div>
 
-              <div className="text-center px-2 sm:px-3 border-r border-slate-200">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Delivery Fee</span>
-                <span className="font-display font-bold text-xs sm:text-sm text-slate-900 flex items-center justify-center gap-1 mt-0.5">
-                  <Bike className="w-3.5 h-3.5 text-slate-500" />
-                  {restaurant.deliveryFee === 0 || restaurant.freeDelivery ? 'Free' : formatBDT(restaurant.deliveryFee)}
+              <div className="px-2.5 border-r border-ink/10">
+                <span className="text-xs text-ink-muted block">{t.deliveryFee}</span>
+                <span className="font-medium text-xs sm:text-sm text-ink inline-flex items-center gap-1 mt-0.5">
+                  <Bike className="w-3.5 h-3.5 text-ink-muted stroke-[1.5]" />
+                  {restaurant.deliveryFee === 0 || restaurant.freeDelivery
+                    ? t.freeDelivery
+                    : formatBDT(restaurant.deliveryFee)}
                 </span>
               </div>
 
               <button
+                type="button"
                 onClick={() => navigateTo('reservations', { restaurantId: restaurant.id })}
-                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+                className="px-3.5 min-h-[38px] rounded-lg bg-charcoal-900 hover:bg-charcoal-800 text-white font-medium text-xs inline-flex items-center gap-1.5 transition-colors"
               >
-                <Calendar className="w-3.5 h-3.5 text-amber-400" />
-                <span>Book Table</span>
+                <Calendar className="w-3.5 h-3.5 stroke-[1.5]" />
+                <span>{isBn ? 'টেবিল বুকিং' : 'Book table'}</span>
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. STICKY CATEGORY NAV & MENU SEARCH */}
-      <div className="sticky top-16 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          {/* Horizontal Category Nav */}
-          <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar py-0.5">
+      {/* 2. STICKY CATEGORY NAV & MENU SEARCH (Offset cleanly below 97px two-row Header) */}
+      <div className="sticky top-[97px] z-30 bg-surface-50/95 backdrop-blur-sm border-b border-ink/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
             {allCategories.map((cat) => (
               <button
+                type="button"
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
-                className={`px-4 py-2 rounded-full text-xs font-bold shrink-0 transition-all ${
-                  activeCategory === cat
-                    ? 'bg-brand-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
+                className={`px-3.5 min-h-[36px] rounded-lg text-xs font-medium shrink-0 transition-colors border ${activeCategory === cat
+                  ? 'bg-brand-600 border-brand-600 text-white'
+                  : 'bg-surface-warm border-ink/10 text-ink-light hover:text-ink'
+                  }`}
               >
-                {cat}
+                {cat === 'All' && isBn ? 'সব পদ' : cat}
               </button>
             ))}
           </div>
 
-          {/* Search inside menu */}
-          <div className="relative w-44 sm:w-64 shrink-0">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+          <div className="relative w-full sm:w-60 shrink-0">
+            <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-2.5 stroke-[1.5]" />
             <input
-              type="text"
-              placeholder="Search in menu..."
+              type="search"
+              aria-label={isBn ? 'মেনুতে খুঁজুন' : 'Search menu'}
+              placeholder={isBn ? 'মেনুতে খুঁজুন' : 'Search menu'}
               value={menuSearch}
               onChange={(e) => setMenuSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 bg-slate-100 hover:bg-slate-100/80 focus:bg-white text-xs text-slate-900 placeholder:text-slate-400 rounded-full border border-transparent focus:border-brand-500 focus:outline-none transition-all"
+              className="w-full pl-8 pr-3 h-9 bg-surface-warm focus:bg-surface-50 text-xs sm:text-sm text-ink placeholder:text-ink-muted rounded-lg border border-ink/10 focus:border-brand-600 focus:outline-none"
             />
           </div>
         </div>
       </div>
 
-      {/* 3. MENU DISHES GRID */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <div className="flex items-center justify-between mb-6">
+      {/* 3. MENU ITEMS */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div className="flex items-baseline justify-between mb-5">
           <div>
-            <h2 className="font-display font-black text-xl text-slate-900">
-              {activeCategory === 'All' ? 'Full Menu & Specials' : activeCategory}
+            <h2 className={`font-display font-semibold text-lg sm:text-xl text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+              {activeCategory === 'All' ? (isBn ? 'সম্পূর্ণ মেনু' : 'Menu') : activeCategory}
             </h2>
-            <span className="text-xs text-slate-500">
-              {filteredMenuItems.length} dishes available
+            <span className="text-xs text-ink-muted tabular-nums">
+              {filteredMenuItems.length} {isBn ? 'টি পদ' : 'dishes'}
             </span>
           </div>
         </div>
 
         {filteredMenuItems.length === 0 ? (
-          <div className="py-16 text-center text-slate-400 text-sm">
-            No menu items matching your search. Try another query.
+          <div className="py-12 text-center bg-surface-50 rounded-2xl border border-ink/10 text-ink-muted text-sm">
+            {isBn ? 'এই ক্যাটাগরিতে কোনো পদ পাওয়া যায়নি।' : 'No dishes match your search in this category.'}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredMenuItems.map((item: MenuItem) => (
-              <div
-                key={item.id}
-                onClick={() => openFoodModal(item, restaurant)}
-                className="group cursor-pointer bg-white rounded-2xl p-4 border border-slate-200/80 food-card-shadow flex justify-between gap-4 transition-all"
-              >
-                {/* Left Food Details */}
-                <div className="flex-1 min-w-0 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center gap-1.5 mb-1">
-                      {item.isPopular && (
-                        <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">
-                          POPULAR
-                        </span>
-                      )}
-                      {item.isSpicy && (
-                        <span className="text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded flex items-center gap-0.5">
-                          <Flame className="w-3 h-3 text-rose-500" /> SPICY
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 group-hover:text-brand-600 transition-colors leading-snug line-clamp-1">
-                      {item.name}
-                    </h3>
-                    <div className="font-bengali text-xs text-slate-500 font-medium line-clamp-1">
-                      {item.bengaliName}
-                    </div>
-
-                    <p className="text-xs text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">
-                      {item.description}
-                    </p>
-                  </div>
-
-                  <div className="pt-3 flex items-center justify-between">
+            {filteredMenuItems.map((item: MenuItem) => {
+              const isSoldOut = item.isAvailable === false;
+              return (
+                <div
+                  key={item.id}
+                  className={`khabar-card rounded-2xl p-4 flex justify-between gap-3.5 ${isSoldOut ? 'opacity-65' : ''
+                    }`}
+                >
+                  <button
+                    type="button"
+                    disabled={isSoldOut}
+                    onClick={() => openFoodModal(item, restaurant)}
+                    className="flex-1 min-w-0 flex flex-col justify-between text-left"
+                  >
                     <div>
-                      <span className="font-display font-black text-sm sm:text-base text-slate-900">
+                      <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                        {item.isPopular && (
+                          <span className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                            {isBn ? 'জনপ্রিয়' : 'Popular'}
+                          </span>
+                        )}
+                        {item.isSpicy && (
+                          <span className="text-[11px] font-medium text-rose-800 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1">
+                            <Flame className="w-3 h-3 stroke-[1.75]" />
+                            <span>{isBn ? 'ঝাল' : 'Spicy'}</span>
+                          </span>
+                        )}
+                        {isSoldOut && (
+                          <span className="text-[11px] font-medium text-ink-muted bg-surface-100 px-1.5 py-0.5 rounded">
+                            {isBn ? 'শেষ' : 'Sold out'}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className={`font-display font-semibold text-sm sm:text-base text-ink leading-snug ${isBn ? 'font-bengali-heading' : ''}`}>
+                        {isBn ? item.bengaliName : item.name}
+                      </h3>
+                      <p className="font-bengali text-xs text-ink-muted mt-0.5 truncate">
+                        {isBn ? item.name : item.bengaliName}
+                      </p>
+
+                      <p className="text-xs text-ink-light mt-1.5 line-clamp-2 leading-relaxed">
+                        {item.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-3 flex items-baseline gap-2 tabular-nums">
+                      <span className="font-display font-semibold text-sm sm:text-base text-ink">
                         {formatBDT(item.price)}
                       </span>
                       {item.originalPrice && (
-                        <span className="text-xs text-slate-400 line-through ml-2">
+                        <span className="text-xs text-ink-muted line-through">
                           {formatBDT(item.originalPrice)}
                         </span>
                       )}
+                      {item.sizes && item.sizes.length > 0 && (
+                        <span className="text-[11px] text-ink-muted">
+                          · {isBn ? 'সাইজ অপশন' : 'Sizes available'}
+                        </span>
+                      )}
                     </div>
+                  </button>
+
+                  <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-surface-100 shrink-0 self-center">
+                    <FoodImage
+                      src={item.image}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                    {!isSoldOut && (
+                      <button
+                        type="button"
+                        onClick={() => openFoodModal(item, restaurant)}
+                        aria-label={`Customize and add ${item.name}`}
+                        className="absolute bottom-1.5 right-1.5 px-2.5 min-h-[34px] rounded-lg bg-surface-50 hover:bg-brand-600 text-ink hover:text-white border border-ink/15 font-medium text-xs shadow-card inline-flex items-center gap-1 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[2]" />
+                        <span>{t.addToBag}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
-
-                {/* Right Food Photo & Add Button */}
-                <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden bg-slate-100 shrink-0">
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    onError={(e) => {
-                      e.currentTarget.src = 'https://images.unsplash.com/photo-1544025162-d76694265947?w=500&auto=format&fit=crop&q=80';
-                    }}
-                  />
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openFoodModal(item, restaurant);
-                    }}
-                    className="absolute bottom-2 right-2 px-3 py-1.5 rounded-full bg-white text-slate-900 font-bold text-xs shadow-md hover:bg-brand-600 hover:text-white transition-all flex items-center gap-1 active:scale-95"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add</span>
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
-        {/* 4. RESTAURANT REVIEWS SECTION */}
-        <div className="mt-16 pt-10 border-t border-slate-200">
-          <div className="flex items-center justify-between mb-6">
+        {/* 4. REVIEWS */}
+        <div className="mt-12 pt-8 border-t border-ink/10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
             <div>
-              <h2 className="font-display font-black text-xl text-slate-900">
-                Customer Ratings & Reviews
+              <h2 className={`font-display font-semibold text-lg sm:text-xl text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+                {isBn ? 'গ্রাহক মতামত ও রেটিং' : 'Customer reviews'}
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Verified reviews from real diners who ordered from {restaurant.name}
+              <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                {restaurant.rating} / 5.0 · {restaurant.reviewsCount.toLocaleString()}{' '}
+                {isBn ? 'টি রেটিং' : 'total ratings'}
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-            {/* Rating Summary Box */}
-            <div className="md:col-span-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col justify-center text-center">
-              <span className="font-display font-black text-5xl text-slate-900">
-                {restaurant.rating}
-              </span>
-              <div className="flex justify-center gap-1 text-amber-400 text-lg my-1.5">
-                ★ ★ ★ ★ ★
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {restaurant.reviews.map((rev) => (
+              <div
+                key={rev.id}
+                className="bg-surface-50 p-4 sm:p-5 rounded-2xl border border-ink/10 space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-charcoal-900 text-white font-medium text-xs flex items-center justify-center">
+                      {rev.userName.charAt(0)}
+                    </div>
+                    <div>
+                      <span className="font-medium text-sm text-ink block">{rev.userName}</span>
+                      <span className="text-xs text-ink-muted">{rev.date}</span>
+                    </div>
+                  </div>
+                  <div className="inline-flex items-center gap-1 text-xs font-medium text-ink bg-surface-100 px-2 py-0.5 rounded-md tabular-nums">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                    <span>{rev.rating}.0</span>
+                  </div>
+                </div>
+
+                <p className="text-xs sm:text-sm text-ink-light leading-relaxed">{rev.comment}</p>
+
+                {rev.reply && (
+                  <div className="p-3 rounded-xl bg-surface-warm border border-ink/10 text-xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-ink inline-flex items-center gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5 text-brand-600 stroke-[1.5]" />
+                        {restaurant.name}
+                      </span>
+                      {rev.repliedAt && <span className="text-ink-muted">{rev.repliedAt}</span>}
+                    </div>
+                    <p className="text-ink-light">{rev.reply}</p>
+                  </div>
+                )}
               </div>
-              <span className="text-xs text-slate-500">
-                Based on {restaurant.reviewsCount.toLocaleString()} verified ratings
-              </span>
-
-              <div className="mt-4 space-y-1.5 text-left text-xs text-slate-600">
-                <div className="flex items-center gap-2">
-                  <span className="w-6 font-bold">5 ★</span>
-                  <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div className="bg-amber-400 h-2 rounded-full w-[85%]" />
-                  </div>
-                  <span className="w-8 text-right font-semibold">85%</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-6 font-bold">4 ★</span>
-                  <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div className="bg-amber-400 h-2 rounded-full w-[11%]" />
-                  </div>
-                  <span className="w-8 text-right font-semibold">11%</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-6 font-bold">3 ★</span>
-                  <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div className="bg-amber-400 h-2 rounded-full w-[3%]" />
-                  </div>
-                  <span className="w-8 text-right font-semibold">3%</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-6 font-bold">2 ★</span>
-                  <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div className="bg-amber-400 h-2 rounded-full w-[1%]" />
-                  </div>
-                  <span className="w-8 text-right font-semibold">1%</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Individual Reviews */}
-            <div className="md:col-span-8 space-y-3">
-              {restaurant.reviews.map((rev) => (
-                <div
-                  key={rev.id}
-                  className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
-                        {rev.userName.charAt(0)}
-                      </div>
-                      <div>
-                        <span className="font-display font-bold text-xs sm:text-sm text-slate-900 block">
-                          {rev.userName}
-                        </span>
-                        <span className="text-[10px] text-slate-400">{rev.date}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 text-xs font-bold text-amber-500 bg-amber-50 px-2 py-0.5 rounded">
-                      <span>★</span>
-                      <span>{rev.rating}.0</span>
-                    </div>
-                  </div>
-
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    &ldquo;{rev.comment}&rdquo;
-                  </p>
-
-                  {rev.reply && (
-                    <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/60 text-xs space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-slate-900 flex items-center gap-1.5 text-[11px]">
-                          <MessageSquare className="w-3.5 h-3.5 text-brand-600" /> Response from {restaurant.name}
-                        </span>
-                        {rev.repliedAt && <span className="text-[10px] text-slate-400">{rev.repliedAt}</span>}
-                      </div>
-                      <p className="text-slate-600 italic text-[11px]">
-                        &ldquo;{rev.reply}&rdquo;
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+            ))}
           </div>
         </div>
       </div>

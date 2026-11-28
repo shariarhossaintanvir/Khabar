@@ -1,11 +1,21 @@
 import React, { useState } from 'react';
-import { X, MapPin, Search, Check, Sparkles } from 'lucide-react';
+import { X, MapPin, Search, Check } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
 import { BANGLADESH_LOCATIONS, LocationItem } from '../../data/khabarData';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export const LocationModal: React.FC = () => {
-  const { isLocationModalOpen, setIsLocationModalOpen, selectedLocation, changeLocation } = useKhabar();
+  const {
+    isLocationModalOpen,
+    setIsLocationModalOpen,
+    selectedLocation,
+    changeLocation,
+    language,
+    formatBDT,
+  } = useKhabar();
   const [search, setSearch] = useState('');
+  const dialogRef = useDialogA11y(isLocationModalOpen, () => setIsLocationModalOpen(false));
+  const isBn = language === 'bn';
 
   if (!isLocationModalOpen) return null;
 
@@ -17,93 +27,118 @@ export const LocationModal: React.FC = () => {
   );
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-modal overflow-hidden border border-slate-100 animate-in zoom-in-95 duration-200">
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-charcoal-900/55 backdrop-blur-xs"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) setIsLocationModalOpen(false);
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="location-modal-title"
+        tabIndex={-1}
+        className="relative w-full max-w-md bg-surface-50 rounded-2xl shadow-modal overflow-hidden border border-ink/10"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-slate-100">
-          <div className="flex items-center gap-2 text-brand-600">
-            <MapPin className="w-5 h-5" />
-            <h3 className="font-display font-bold text-lg text-slate-900">Choose Delivery Location</h3>
+        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-ink/10">
+          <div className="flex items-center gap-2.5">
+            <MapPin className="w-5 h-5 text-brand-600 stroke-[1.5]" />
+            <h3
+              id="location-modal-title"
+              className={`font-display font-semibold text-base sm:text-lg text-ink ${isBn ? 'font-bengali-heading' : ''
+                }`}
+            >
+              {isBn ? 'ডেলিভারি এলাকা বেছে নিন' : 'Choose delivery area'}
+            </h3>
           </div>
           <button
+            type="button"
             onClick={() => setIsLocationModalOpen(false)}
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            aria-label={isBn ? 'বন্ধ করুন' : 'Close location selector'}
+            className="w-11 h-11 rounded-xl text-ink-muted hover:text-ink hover:bg-surface-100 flex items-center justify-center transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5 stroke-[1.5]" />
           </button>
         </div>
 
-        {/* Search */}
-        <div className="p-4 border-b border-slate-100 bg-slate-50">
+        {/* Search & Popular Chips */}
+        <div className="p-4 border-b border-ink/10 bg-surface-warm space-y-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+            <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-3 stroke-[1.5]" />
             <input
               type="text"
-              placeholder="Search area or city (e.g. Dhanmondi, Gulshan, Uttara)..."
+              aria-label={isBn ? 'এলাকা খুঁজুন' : 'Search delivery area'}
+              placeholder={isBn ? 'ধানমন্ডি, গুলশান, মিরপুর...' : 'Search area (e.g. Dhanmondi, Gulshan)'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors"
+              className="w-full pl-10 pr-4 h-10 rounded-xl bg-surface-50 border border-ink/15 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand-600 transition-colors"
             />
           </div>
 
-          {/* Popular pills */}
-          <div className="flex items-center gap-1.5 flex-wrap mt-2.5">
-            <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1 mr-1">
-              <Sparkles className="w-3 h-3 text-amber-500" /> Popular:
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs font-medium text-ink-muted mr-1">
+              {isBn ? 'জনপ্রিয়:' : 'Popular:'}
             </span>
-            {BANGLADESH_LOCATIONS.filter((l) => l.isPopular).slice(0, 5).map((loc) => (
-              <button
-                key={loc.id}
-                onClick={() => changeLocation(loc)}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
-                  selectedLocation.id === loc.id
-                    ? 'bg-brand-600 text-white'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:border-brand-300'
-                }`}
-              >
-                {loc.name}
-              </button>
-            ))}
+            {BANGLADESH_LOCATIONS.filter((l) => l.isPopular)
+              .slice(0, 5)
+              .map((loc) => (
+                <button
+                  type="button"
+                  key={loc.id}
+                  onClick={() => changeLocation(loc)}
+                  className={`px-2.5 min-h-[32px] rounded-lg text-xs font-medium transition-colors border ${selectedLocation.id === loc.id
+                    ? 'bg-brand-600 border-brand-600 text-white'
+                    : 'bg-surface-50 border-ink/15 text-ink hover:border-ink/30'
+                    }`}
+                >
+                  {isBn ? loc.bengaliName : loc.name}
+                </button>
+              ))}
           </div>
         </div>
 
         {/* Location List */}
-        <div className="max-h-[340px] overflow-y-auto divide-y divide-slate-100 p-2">
+        <div className="max-h-[340px] overflow-y-auto divide-y divide-ink/10 p-2">
           {filtered.length === 0 ? (
-            <div className="py-12 text-center text-slate-400 text-sm">
-              No matching locations found.
+            <div className="py-12 text-center text-ink-muted text-sm">
+              {isBn ? 'কোনো এলাকা পাওয়া যায়নি' : 'No matching locations found'}
             </div>
           ) : (
             filtered.map((loc: LocationItem) => {
               const isSelected = selectedLocation.id === loc.id;
               return (
                 <button
+                  type="button"
                   key={loc.id}
                   onClick={() => changeLocation(loc)}
-                  className={`w-full p-3 rounded-xl flex items-center justify-between text-left transition-colors ${
-                    isSelected ? 'bg-brand-50 text-brand-900' : 'hover:bg-slate-50 text-slate-700'
-                  }`}
+                  className={`w-full p-3 rounded-xl flex items-center justify-between text-left transition-colors ${isSelected ? 'bg-brand-50 text-ink' : 'hover:bg-surface-100 text-ink'
+                    }`}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
                     <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                        isSelected ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500'
-                      }`}
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${isSelected ? 'bg-brand-600 text-white' : 'bg-surface-100 text-ink-muted'
+                        }`}
                     >
-                      <MapPin className="w-4 h-4" />
+                      <MapPin className="w-4 h-4 stroke-[1.5]" />
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-slate-900">{loc.name}</span>
-                        <span className="text-xs text-slate-400">({loc.bengaliName})</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-sm text-ink">
+                          {isBn ? loc.bengaliName : loc.name}
+                        </span>
+                        <span className="text-xs text-ink-muted">
+                          ({isBn ? loc.name : loc.bengaliName})
+                        </span>
                       </div>
-                      <span className="text-xs text-slate-500 block">
-                        {loc.city} • Est. {loc.deliveryTime} • Delivery fee: ৳{loc.deliveryFee}
+                      <span className="text-xs text-ink-muted tabular-nums block mt-0.5">
+                        {loc.city} · {loc.deliveryTime} · {isBn ? 'চার্জ' : 'Fee'} {formatBDT(loc.deliveryFee)}
                       </span>
                     </div>
                   </div>
 
-                  {isSelected && <Check className="w-5 h-5 text-brand-600 shrink-0" />}
+                  {isSelected && <Check className="w-4 h-4 text-brand-700 shrink-0 stroke-[2]" />}
                 </button>
               );
             })

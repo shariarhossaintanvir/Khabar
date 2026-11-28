@@ -1,31 +1,64 @@
-@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --brand-primary: #ff4d2e;
-    --brand-hover: #e03e22;
-    --bg-page: #faf9f5;
-    --text-main: #16191e;
+    --brand-primary: #d6381c;
+    --brand-hover: #b82f16;
+    --bg-page: #f7f4ee;
+    --bg-card: #ffffff;
+    --bg-raised: #f2ede4;
+    --border-hairline: rgba(31, 27, 22, 0.10);
+    --text-main: #1f1b16;
+    --text-secondary: #4a433b;
+    --text-muted: #6b6257;
+    --ease-craft: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   html {
     scroll-behavior: smooth;
-    background-color: #faf9f5;
-    color: #16191e;
+    scroll-padding-top: 7.25rem;
+    scroll-padding-bottom: 5.5rem;
+    background-color: var(--bg-page);
+    color: var(--text-main);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
+  @media (min-width: 768px) {
+    html {
+      scroll-padding-bottom: 2rem;
+    }
+  }
+
   body {
-    background-color: #faf9f5;
-    color: #16191e;
+    background-color: var(--bg-page);
+    color: var(--text-main);
     overflow-x: hidden;
     margin: 0;
     padding: 0;
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'DM Sans', 'Hind Siliguri', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    line-height: 1.5;
+  }
+
+  /* Bengali script line-height and zero tracking so matras & conjuncts never clip */
+  html[lang="bn"] body {
+    line-height: 1.65;
+    letter-spacing: 0;
+  }
+
+  html[lang="bn"] h1,
+  html[lang="bn"] h2,
+  html[lang="bn"] h3,
+  html[lang="bn"] h4 {
+    line-height: 1.38;
+    letter-spacing: 0 !important;
+  }
+
+  /* Accessible keyboard focus indicator */
+  *:focus-visible {
+    outline: 2px solid #d6381c;
+    outline-offset: 2px;
   }
 
   /* Clean subtle scrollbar */
@@ -34,18 +67,47 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #f1f3f5;
+    background: #f2ede4;
   }
   ::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background: #c3b8a7;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+    background: #8a8074;
   }
 }
 
-/* Custom Utilities for Food Delivery UI */
+.font-bengali {
+  font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'DM Sans', sans-serif;
+  letter-spacing: 0 !important;
+  line-height: 1.6;
+}
+
+.font-bengali-heading {
+  font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Plus Jakarta Sans', sans-serif;
+  letter-spacing: 0 !important;
+  line-height: 1.35;
+}
+
+html[lang="bn"] h1,
+html[lang="bn"] h2,
+html[lang="bn"] h3,
+html[lang="bn"] h4,
+html[lang="bn"] p,
+html[lang="bn"] span,
+html[lang="bn"] button,
+html[lang="bn"] a,
+html[lang="bn"] label {
+  letter-spacing: 0 !important;
+  line-height: 1.45 !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Utilities */
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -54,14 +116,24 @@
   scrollbar-width: none;
 }
 
-.food-card-shadow {
-  box-shadow: 0 1px 3px 0 rgba(22, 25, 30, 0.04), 0 1px 2px -1px rgba(22, 25, 30, 0.03);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-.food-card-shadow:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 28px -4px rgba(22, 25, 30, 0.09), 0 4px 10px -2px rgba(22, 25, 30, 0.04);
+.khabar-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(31, 27, 22, 0.09);
+  box-shadow: 0 1px 2px rgba(31, 27, 22, 0.04);
+  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.khabar-card:hover {
+  border-color: rgba(31, 27, 22, 0.18);
+  box-shadow: 0 4px 12px rgba(31, 27, 22, 0.07);
 }
 
 .line-clamp-2 {
@@ -78,12 +150,16 @@
   overflow: hidden;
 }
 
-/* Pulse badge animation */
-@keyframes subtle-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.88; transform: scale(0.98); }
-}
-
-.animate-subtle {
-  animation: subtle-pulse 3s infinite ease-in-out;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,190 +1,155 @@
 import React, { useState } from 'react';
-import { X, Star, UploadCloud, ThumbsUp, Check } from 'lucide-react';
+import { Star, X } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export const ReviewModal: React.FC = () => {
-  const { isReviewModalOpen, setIsReviewModalOpen, reviewOrderTarget, submitReview } = useKhabar();
+  const {
+    isReviewModalOpen,
+    setIsReviewModalOpen,
+    reviewOrderTarget,
+    submitReview,
+    language,
+  } = useKhabar();
+
+  const isBn = language === 'bn';
+  const dialogRef = useDialogA11y<HTMLDivElement>(isReviewModalOpen, () => setIsReviewModalOpen(false));
 
   const [rating, setRating] = useState(5);
   const [foodQuality, setFoodQuality] = useState(5);
-  const [deliveryRating, setDeliveryRating] = useState(5);
-  const [packagingRating, setPackagingRating] = useState(5);
-  const [valueRating, setValueRating] = useState(5);
+  const [delivery, setDelivery] = useState(5);
+  const [packaging, setPackaging] = useState(5);
+  const [value, setValue] = useState(5);
   const [comment, setComment] = useState('');
-  const [photoUploaded, setPhotoUploaded] = useState(false);
+  const [commentError, setCommentError] = useState<string | null>(null);
 
   if (!isReviewModalOpen || !reviewOrderTarget) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    submitReview(rating, comment, foodQuality, deliveryRating, packagingRating, valueRating);
+    const trimmed = comment.trim();
+    if (trimmed.length < 4) {
+      setCommentError(
+        isBn
+          ? 'অনুগ্রহ করে অন্তত ৪ অক্ষরের সংক্ষিপ্ত মতামত লিখুন।'
+          : 'Please write at least 4 characters about your experience.'
+      );
+      return;
+    }
+    setCommentError(null);
+    submitReview(rating, trimmed, foodQuality, delivery, packaging, value);
+    setComment('');
   };
 
+  const renderStarRow = (label: string, val: number, onChange: (n: number) => void) => (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="text-xs sm:text-sm font-medium text-ink">{label}</span>
+      <div className="flex items-center gap-0.5" role="radiogroup" aria-label={label}>
+        {[1, 2, 3, 4, 5].map((num) => (
+          <button
+            key={num}
+            type="button"
+            role="radio"
+            aria-checked={val === num}
+            aria-label={`${label}: ${num} / 5`}
+            onClick={() => onChange(num)}
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center hover:bg-surface-100 transition-colors"
+          >
+            <Star
+              className={`w-4 h-4 ${num <= val ? 'fill-amber-500 text-amber-500' : 'text-ink-subtle'
+                }`}
+            />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="p-6 pb-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-          <div>
-            <h3 className="font-display font-black text-lg text-slate-900">How was your meal?</h3>
-            <p className="text-xs text-slate-500">
-              Order #{reviewOrderTarget.id} from {reviewOrderTarget.restaurantName}
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/45"
+      onClick={() => setIsReviewModalOpen(false)}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="review-modal-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-surface-50 border border-border shadow-floating overflow-hidden focus:outline-none max-h-[92vh] flex flex-col"
+      >
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h2 id="review-modal-title" className="text-base sm:text-lg font-bold text-ink truncate">
+              {isBn ? 'আপনার অভিজ্ঞতা জানান' : 'Rate your order'}
+            </h2>
+            <p className="text-xs text-ink-muted truncate">
+              {reviewOrderTarget.restaurantName} · #{reviewOrderTarget.id}
             </p>
           </div>
           <button
+            type="button"
             onClick={() => setIsReviewModalOpen(false)}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+            aria-label={isBn ? 'বন্ধ করুন' : 'Close review dialog'}
+            className="w-11 h-11 rounded-xl border border-border flex items-center justify-center text-ink-muted hover:text-ink shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5">
-          {/* Overall Stars */}
-          <div className="text-center py-2">
-            <span className="text-xs font-bold text-slate-600 block mb-2">Overall Experience</span>
-            <div className="flex justify-center items-center gap-2">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  type="button"
-                  key={star}
-                  onClick={() => setRating(star)}
-                  className="p-1 text-2xl transition-transform active:scale-125"
-                >
-                  <Star
-                    className={`w-8 h-8 ${
-                      star <= rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto" noValidate>
+          <div className="p-3.5 rounded-xl bg-surface-warm border border-border space-y-1.5">
+            {renderStarRow(isBn ? 'সামগ্রিক রেটিং' : 'Overall rating', rating, setRating)}
+            {renderStarRow(isBn ? 'খাবারের মান' : 'Food quality', foodQuality, setFoodQuality)}
+            {renderStarRow(isBn ? 'ডেলিভারি সময়' : 'Delivery speed', delivery, setDelivery)}
+            {renderStarRow(isBn ? 'প্যাকেজিং' : 'Packaging', packaging, setPackaging)}
+            {renderStarRow(isBn ? 'মূল্যমান' : 'Value for money', value, setValue)}
           </div>
 
-          {/* Sub-criteria */}
-          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-            <div>
-              <span className="text-[11px] font-semibold text-slate-600 block mb-1">Food Taste & Quality</span>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <button
-                    type="button"
-                    key={s}
-                    onClick={() => setFoodQuality(s)}
-                    className={`w-6 h-6 rounded text-xs font-bold ${
-                      s <= foodQuality ? 'bg-amber-400 text-white' : 'bg-white text-slate-400 border border-slate-200'
-                    }`}
-                  >
-                    ★
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="text-[11px] font-semibold text-slate-600 block mb-1">Rider Delivery Speed</span>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <button
-                    type="button"
-                    key={s}
-                    onClick={() => setDeliveryRating(s)}
-                    className={`w-6 h-6 rounded text-xs font-bold ${
-                      s <= deliveryRating ? 'bg-emerald-500 text-white' : 'bg-white text-slate-400 border border-slate-200'
-                    }`}
-                  >
-                    ★
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="text-[11px] font-semibold text-slate-600 block mb-1">Packaging & Warmth</span>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <button
-                    type="button"
-                    key={s}
-                    onClick={() => setPackagingRating(s)}
-                    className={`w-6 h-6 rounded text-xs font-bold ${
-                      s <= packagingRating ? 'bg-indigo-500 text-white' : 'bg-white text-slate-400 border border-slate-200'
-                    }`}
-                  >
-                    ★
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="text-[11px] font-semibold text-slate-600 block mb-1">Value for Money</span>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <button
-                    type="button"
-                    key={s}
-                    onClick={() => setValueRating(s)}
-                    className={`w-6 h-6 rounded text-xs font-bold ${
-                      s <= valueRating ? 'bg-brand-500 text-white' : 'bg-white text-slate-400 border border-slate-200'
-                    }`}
-                  >
-                    ★
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Comment */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Your Feedback (Optional)
+            <label htmlFor="review-comment" className="block text-xs font-semibold text-ink mb-1.5">
+              {isBn ? 'আপনার মন্তব্য লিখুন' : 'Write a short review'}
             </label>
             <textarea
+              id="review-comment"
               rows={3}
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Tell other Dhaka foodies what made this meal great..."
-              className="w-full p-3 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500"
+              onChange={(e) => {
+                setComment(e.target.value);
+                if (commentError) setCommentError(null);
+              }}
+              aria-invalid={Boolean(commentError)}
+              placeholder={
+                isBn
+                  ? 'খাবারের স্বাদ বা ডেলিভারি কেমন ছিল লিখুন...'
+                  : 'How was the food temperature, taste, and packaging?'
+              }
+              className={`w-full p-3 rounded-xl border bg-surface-warm text-sm text-ink focus:outline-none ${commentError ? 'border-red-500' : 'border-border focus:border-brand-600'
+                }`}
             />
+            {commentError && (
+              <p role="alert" className="text-xs text-red-700 mt-1">
+                {commentError}
+              </p>
+            )}
           </div>
 
-          {/* Upload photo simulation */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Upload Food Photo</label>
+          <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={() => setPhotoUploaded(!photoUploaded)}
-              className={`w-full py-4 border-2 border-dashed rounded-2xl flex items-center justify-center gap-2 text-xs font-semibold transition-all ${
-                photoUploaded
-                  ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-                  : 'border-slate-200 hover:border-brand-400 text-slate-600'
-              }`}
+              onClick={() => setIsReviewModalOpen(false)}
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-border text-sm font-semibold text-ink"
             >
-              {photoUploaded ? (
-                <>
-                  <Check className="w-4 h-4 text-emerald-600" />
-                  <span>Photo Attached: biryani_feast.jpg (Click to remove)</span>
-                </>
-              ) : (
-                <>
-                  <UploadCloud className="w-5 h-5 text-brand-500" />
-                  <span>Attach food image to help community</span>
-                </>
-              )}
+              {isBn ? 'বাতিল' : 'Cancel'}
+            </button>
+            <button
+              type="submit"
+              className="min-h-[44px] px-5 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition-colors"
+            >
+              {isBn ? 'রিভিউ জমা দিন' : 'Submit review'}
             </button>
           </div>
-
-          {/* Submit CTA */}
-          <button
-            type="submit"
-            className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-98"
-          >
-            <ThumbsUp className="w-4 h-4" />
-            <span>Submit Review (+50 KHABAR Points)</span>
-          </button>
         </form>
       </div>
     </div>

@@ -1,271 +1,278 @@
 import React, { useState } from 'react';
-import { Tag, Sparkles, Copy, Check, ArrowRight, Percent, Gift, Bike, ShieldCheck, Ticket } from 'lucide-react';
+import { ArrowRight, Check, Copy, Tag, Ticket } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
-import { PROMO_COUPONS, BEST_DEALS, PromoCoupon, DealItem } from '../../data/khabarData';
+import { BEST_DEALS } from '../../data/khabarData';
+import { RestaurantCard } from '../common/RestaurantCard';
+import { FoodImage } from '../common/FoodImage';
+import { EmptyState } from '../common/EmptyState';
 
 export const OffersView: React.FC = () => {
-  const { applyCoupon, navigateTo, openRestaurantDetail, showToast, formatBDT, restaurants } = useKhabar();
+  const {
+    coupons,
+    appliedCoupon,
+    applyCoupon,
+    cartCount,
+    restaurants,
+    openRestaurantDetail,
+    navigateTo,
+    showToast,
+    formatBDT,
+    language,
+    t,
+  } = useKhabar();
+
+  const isBn = language === 'bn';
+  const [couponTab, setCouponTab] = useState<'AVAILABLE' | 'USED' | 'EXPIRED'>('AVAILABLE');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'ALL' | 'RESTAURANTS' | 'FOOD' | 'FREE_DELIVERY' | 'COUPONS'>('ALL');
-  const [voucherStatusTab, setVoucherStatusTab] = useState<'AVAILABLE' | 'USED' | 'EXPIRED'>('AVAILABLE');
+
+  const filteredCoupons = coupons.filter((c) => c.status === couponTab);
+  const freeDeliveryKitchens = restaurants.filter((r) => r.freeDelivery || r.deliveryFee === 0);
 
   const handleCopy = (code: string) => {
-    navigator.clipboard?.writeText(code);
+    try {
+      navigator.clipboard?.writeText(code);
+    } catch {}
     setCopiedCode(code);
-    applyCoupon(code);
-    showToast(`Code ${code} copied & applied to bag!`);
-    setTimeout(() => setCopiedCode(null), 3000);
+    setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2000);
+    showToast(isBn ? `কুপন ${code} কপি করা হয়েছে` : `Copied voucher code ${code}`, 'success');
   };
 
-  const dealRestaurants = restaurants.filter((r) => r.offerText);
-  const freeDeliveryRestaurants = restaurants.filter((r) => r.deliveryFee === 0 || r.freeDelivery);
+  const handleApplyVoucher = (code: string) => {
+    if (cartCount === 0) {
+      handleCopy(code);
+      showToast(
+        isBn
+          ? `কোড ${code} কপি হয়েছে। কার্টে খাবার যোগ করে প্রয়োগ করুন।`
+          : `Copied ${code}. Add items to your bag to apply it at checkout.`,
+        'info'
+      );
+      return;
+    }
+    const res = applyCoupon(code);
+    showToast(res.message, res.success ? 'success' : 'error');
+  };
 
-  const filteredVouchers = PROMO_COUPONS.filter((c) => c.status === voucherStatusTab);
+  const tabOptions: { id: 'AVAILABLE' | 'USED' | 'EXPIRED'; en: string; bn: string }[] = [
+    { id: 'AVAILABLE', en: 'Available', bn: 'ব্যবহারযোগ্য' },
+    { id: 'USED', en: 'Used', bn: 'ব্যবহৃত' },
+    { id: 'EXPIRED', en: 'Expired', bn: 'মেয়াদোত্তীর্ণ' },
+  ];
 
   return (
-    <div className="min-h-screen bg-slate-50/50 py-8 px-4 sm:px-6 pb-24">
-      <div className="max-w-7xl mx-auto space-y-8">
-        {/* Header */}
-        <div className="text-center max-w-2xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-bold">
-            <Percent className="w-4 h-4 text-brand-600" />
-            <span>KHABAR Savings & Deals</span>
-          </div>
-
-          <h1 className="font-display font-black text-3xl sm:text-4xl text-slate-900 tracking-tight">
-            Offers, Coupons & Vouchers
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-10 pb-28 md:pb-12">
+      {/* Page Header */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-ink">
+            {isBn ? 'অফার ও কুপন ভাউচার' : 'Offers & vouchers'}
           </h1>
-
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Get exclusive Bangladesh deals, free doorstep delivery vouchers, and promo codes for your favorite feasts.
+          <p className="text-sm text-ink-muted mt-1">
+            {isBn
+              ? 'কার্টে কুপন কোড যোগ করে সাশ্রয় করুন অথবা ফ্রি ডেলিভারি রেস্তোরাঁ দেখুন।'
+              : 'Apply promo vouchers to eligible orders or browse partner meal deals across Dhaka.'}
           </p>
         </div>
 
-        {/* Primary Filter Tabs */}
-        <div className="flex justify-center">
-          <div className="flex items-center gap-1.5 p-1.5 bg-white border border-slate-200 rounded-2xl shadow-xs overflow-x-auto max-w-full hide-scrollbar">
-            {[
-              { id: 'ALL', label: 'All Deals' },
-              { id: 'RESTAURANTS', label: 'Restaurant Deals' },
-              { id: 'FOOD', label: 'Food Specials' },
-              { id: 'FREE_DELIVERY', label: 'Free Delivery' },
-              { id: 'COUPONS', label: 'Promo Vouchers' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                  activeTab === tab.id
-                    ? 'bg-brand-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+        <button
+          type="button"
+          onClick={() => navigateTo('restaurants')}
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border border-border bg-surface-50 text-xs sm:text-sm font-semibold text-ink hover:border-border-strong transition-colors"
+        >
+          <span>{t.seeAllRestaurants}</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </header>
+
+      {/* Section 1: Promo Vouchers */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-ink flex items-center gap-2">
+            <Ticket className="w-5 h-5 text-brand-700 stroke-[1.75]" />
+            <span>{isBn ? 'প্রোমো কোড' : 'Promo vouchers'}</span>
+          </h2>
+
+          <div className="flex items-center gap-1.5" role="tablist" aria-label={isBn ? 'ভাউচার ধরন' : 'Voucher status'}>
+            {tabOptions.map((tab) => {
+              const active = couponTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCouponTab(tab.id)}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    active
+                      ? 'bg-ink text-surface-50 border-ink'
+                      : 'bg-surface-50 text-ink-muted border-border hover:text-ink'
+                  }`}
+                >
+                  {isBn ? tab.bn : tab.en}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* 1. VOUCHERS SECTION (Shown on ALL or COUPONS) */}
-        {(activeTab === 'ALL' || activeTab === 'COUPONS') && (
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
-                  <Ticket className="w-5 h-5 text-brand-600" />
-                  Promo Code Vouchers
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Tap any voucher to copy and apply directly to your active bag
-                </p>
-              </div>
-
-              {/* Sub-tabs for voucher statuses */}
-              <div className="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl text-xs font-bold shrink-0">
-                {(['AVAILABLE', 'USED', 'EXPIRED'] as const).map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => setVoucherStatusTab(st)}
-                    className={`px-3 py-1 rounded-lg transition-all ${
-                      voucherStatusTab === st
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {st === 'AVAILABLE' && 'Available'}
-                    {st === 'USED' && 'Used'}
-                    {st === 'EXPIRED' && 'Expired'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {filteredVouchers.map((coupon: PromoCoupon) => {
-                const isCopied = copiedCode === coupon.code;
-                const isUsable = coupon.status === 'AVAILABLE';
-                return (
-                  <div
-                    key={coupon.code}
-                    className={`bg-white rounded-2xl p-5 border border-dashed shadow-card flex flex-col justify-between relative overflow-hidden transition-all ${
-                      isUsable
-                        ? 'border-brand-300 hover:border-brand-500'
-                        : 'border-slate-200 opacity-60'
-                    }`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={`text-xs font-black px-2.5 py-0.5 rounded-lg ${
-                            isUsable ? 'text-brand-600 bg-brand-50' : 'text-slate-500 bg-slate-100'
-                          }`}
-                        >
-                          {coupon.badge}
-                        </span>
-                        <span className="text-[10px] text-slate-400 font-medium">
-                          {coupon.validUntil}
-                        </span>
-                      </div>
-
-                      <h3 className="font-display font-black text-xl text-slate-900 tracking-tight pt-1">
-                        {coupon.code}
-                      </h3>
-
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {coupon.description}
-                      </p>
-                    </div>
-
-                    <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-[11px] text-slate-500">
-                        Min. {formatBDT(coupon.minOrder)}
-                      </span>
-
-                      {isUsable ? (
-                        <button
-                          onClick={() => handleCopy(coupon.code)}
-                          className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 ${
-                            isCopied
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-slate-900 hover:bg-brand-600 text-white shadow-xs'
-                          }`}
-                        >
-                          {isCopied ? (
-                            <>
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Applied!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>Use Offer</span>
-                            </>
-                          )}
-                        </button>
-                      ) : (
-                        <span className="text-[11px] font-bold text-slate-400 uppercase">
-                          {coupon.status}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* 2. RESTAURANT OFFERS SECTION */}
-        {(activeTab === 'ALL' || activeTab === 'RESTAURANTS') && (
-          <div className="space-y-4 pt-4">
-            <h2 className="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
-              <Gift className="w-5 h-5 text-brand-600" />
-              Kitchen Deals Near You
-            </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {BEST_DEALS.map((deal: DealItem) => (
-                <div
-                  key={deal.id}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-card hover:shadow-card-hover transition-all flex flex-col justify-between"
+        {filteredCoupons.length === 0 ? (
+          <EmptyState
+            type="vouchers"
+            title={isBn ? 'এই তালিকায় কোনো ভাউচার নেই' : 'No vouchers in this category'}
+            description={
+              isBn
+                ? 'বর্তমানে চালু অফারগুলো দেখতে "ব্যবহারযোগ্য" ট্যাবে ফিরে যান।'
+                : 'Check the Available tab for active promo codes.'
+            }
+            actionText={isBn ? 'চালু ভাউচার দেখুন' : 'View available vouchers'}
+            onAction={() => setCouponTab('AVAILABLE')}
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredCoupons.map((coupon) => {
+              const isApplied = appliedCoupon?.code === coupon.code;
+              const isAvailable = coupon.status === 'AVAILABLE';
+              return (
+                <article
+                  key={coupon.code}
+                  className={`rounded-2xl border p-4 flex flex-col justify-between gap-4 ${
+                    isAvailable ? 'bg-surface-50 border-border' : 'bg-surface-100/70 border-border/70 opacity-75'
+                  }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-[11px] font-black uppercase text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-100">
-                        {deal.badge}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md bg-brand-50 text-brand-700 border border-brand-200">
+                        <Tag className="w-3.5 h-3.5" />
+                        <span>{coupon.badge}</span>
                       </span>
-                      <span className="text-[10px] text-slate-400 font-medium">{deal.validity}</span>
+                      <span className="text-xs text-ink-muted">{coupon.validUntil}</span>
                     </div>
 
-                    <div className="flex gap-3 items-center mb-3">
-                      <img src={deal.image} alt={deal.title} className="w-14 h-14 rounded-xl object-cover shrink-0" />
-                      <div>
-                        <h3 className="font-display font-bold text-sm text-slate-900 leading-snug line-clamp-1">
-                          {deal.title}
-                        </h3>
-                        <span className="text-xs text-slate-500 block truncate">
-                          At {deal.restaurantName}
-                        </span>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">
-                          Min order: {formatBDT(deal.minOrder)}
-                        </span>
-                      </div>
-                    </div>
+                    <p className="text-sm font-semibold text-ink leading-snug">{coupon.description}</p>
+                    <p className="text-xs text-ink-muted tabular-nums">
+                      {isBn
+                        ? `সর্বনিম্ন অর্ডার: ${formatBDT(coupon.minOrder)}`
+                        : `Minimum order: ${formatBDT(coupon.minOrder)}`}
+                      {coupon.maxDiscount
+                        ? isBn
+                          ? ` · সর্বোচ্চ ছাড় ${formatBDT(coupon.maxDiscount)}`
+                          : ` · Max discount ${formatBDT(coupon.maxDiscount)}`
+                        : ''}
+                    </p>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                      {deal.code}
-                    </span>
+                  <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
                     <button
-                      onClick={() => openRestaurantDetail(deal.restaurantId)}
-                      className="px-3 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs transition-colors"
+                      type="button"
+                      onClick={() => handleCopy(coupon.code)}
+                      className="min-h-[40px] px-3 py-1.5 rounded-xl bg-surface-100 border border-border font-mono text-xs font-bold text-ink inline-flex items-center gap-1.5 hover:border-border-strong transition-colors"
                     >
-                      {deal.ctaText}
+                      <span>{coupon.code}</span>
+                      {copiedCode === coupon.code ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-700" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 text-ink-muted" />
+                      )}
                     </button>
+
+                    {isAvailable ? (
+                      <button
+                        type="button"
+                        onClick={() => handleApplyVoucher(coupon.code)}
+                        disabled={isApplied}
+                        className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                          isApplied
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : 'bg-brand-600 text-white hover:bg-brand-700'
+                        }`}
+                      >
+                        {isApplied
+                          ? isBn
+                            ? 'প্রয়োগকৃত'
+                            : 'Applied'
+                          : isBn
+                          ? 'প্রয়োগ করুন'
+                          : 'Apply voucher'}
+                      </button>
+                    ) : (
+                      <span className="text-xs font-medium text-ink-subtle">
+                        {coupon.status === 'USED'
+                          ? isBn
+                            ? 'ব্যবহৃত'
+                            : 'Used'
+                          : isBn
+                          ? 'মেয়াদ শেষ'
+                          : 'Expired'}
+                      </span>
+                    )}
                   </div>
-                </div>
-              ))}
-            </div>
+                </article>
+              );
+            })}
           </div>
         )}
+      </section>
 
-        {/* 3. FREE DELIVERY RESTAURANTS */}
-        {(activeTab === 'ALL' || activeTab === 'FREE_DELIVERY') && (
-          <div className="space-y-4 pt-4">
-            <h2 className="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
-              <Bike className="w-5 h-5 text-emerald-600" />
-              100% Free Delivery Kitchens
-            </h2>
+      {/* Section 2: Partner Restaurant Deals */}
+      <section className="space-y-4">
+        <h2 className="text-lg font-bold text-ink">
+          {isBn ? 'রেস্তোরাঁ ভিত্তিক বিশেষ ডিল' : 'Featured restaurant deals'}
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {BEST_DEALS.map((deal) => (
+            <article
+              key={deal.id}
+              className="khabar-card rounded-2xl overflow-hidden flex flex-col justify-between"
+            >
+              <div>
+                <div className="relative h-36 bg-surface-100">
+                  <FoodImage src={deal.image} alt={deal.title} className="w-full h-full object-cover" />
+                  <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md bg-surface-50/95 border border-border text-xs font-bold text-brand-700">
+                    {deal.badge}
+                  </span>
+                </div>
+                <div className="p-4 space-y-1.5">
+                  <p className="text-xs font-medium text-ink-muted">{deal.restaurantName}</p>
+                  <h3 className="text-sm font-bold text-ink leading-snug">{deal.title}</h3>
+                  <p className="text-xs text-ink-muted tabular-nums">
+                    {isBn ? `সর্বনিম্ন ${formatBDT(deal.minOrder)}` : `Min ${formatBDT(deal.minOrder)}`} · {deal.validity}
+                  </p>
+                </div>
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {freeDeliveryRestaurants.map((rest) => (
-                <div
-                  key={rest.id}
-                  onClick={() => openRestaurantDetail(rest.id)}
-                  className="bg-white rounded-2xl overflow-hidden border border-slate-200/80 shadow-card hover:shadow-card-hover transition-all cursor-pointer group"
+              <div className="px-4 pb-4 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopy(deal.code)}
+                  className="min-h-[38px] px-2.5 py-1 rounded-lg bg-surface-100 border border-border font-mono text-xs font-semibold text-ink"
                 >
-                  <div className="relative h-36 w-full">
-                    <img src={rest.coverImage} alt={rest.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                    <span className="absolute top-2 left-2 text-[10px] font-bold text-white bg-emerald-600 px-2 py-0.5 rounded shadow-xs">
-                      FREE DELIVERY
-                    </span>
-                  </div>
-                  <div className="p-3.5">
-                    <div className="flex justify-between items-start">
-                      <h4 className="font-display font-bold text-sm text-slate-900 group-hover:text-brand-600 transition-colors">
-                        {rest.name}
-                      </h4>
-                      <span className="text-xs font-bold text-amber-500">★ {rest.rating}</span>
-                    </div>
-                    <span className="text-xs text-slate-500 block truncate mt-0.5">{rest.cuisine.join(' • ')}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  {deal.code}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openRestaurantDetail(deal.restaurantId)}
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-ink text-surface-50 text-xs font-semibold hover:bg-ink/90 transition-colors"
+                >
+                  {isBn ? 'মেনু দেখুন' : 'Open menu'}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Section 3: Free Delivery Kitchens */}
+      {freeDeliveryKitchens.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold text-ink">
+            {isBn ? 'ফ্রি ডেলিভারি রেস্তোরাঁ' : 'Free delivery kitchens'}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {freeDeliveryKitchens.map((rest) => (
+              <RestaurantCard key={rest.id} restaurant={rest} />
+            ))}
           </div>
-        )}
-      </div>
+        </section>
+      )}
     </div>
   );
 };
