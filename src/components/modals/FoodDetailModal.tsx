@@ -178,9 +178,13 @@ export const FoodDetailModal: React.FC = () => {
                     {isBn ? 'আবশ্যক' : 'Required'}
                   </span>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2" role="radiogroup" aria-label={isBn ? 'পরিমাণ / সাইজ' : 'Portion size'}>
                   {item.sizes.map((s) => {
                     const checked = selectedSize === s.name;
+                    const fullSizePrice = item.price + s.extraPrice;
+                    const parenMatch = s.name.match(/^(.+?)\s*\((.+)\)\s*$/);
+                    const sizeTitle = parenMatch ? parenMatch[1].trim() : s.name;
+                    const sizeDetails = parenMatch ? parenMatch[2].trim() : null;
                     return (
                       <button
                         type="button"
@@ -191,23 +195,35 @@ export const FoodDetailModal: React.FC = () => {
                           setSelectedSize(s.name);
                           setSizeExtraPrice(s.extraPrice);
                         }}
-                        className={`w-full flex items-center justify-between p-3 min-h-[44px] rounded-xl border text-left transition-colors ${checked
+                        className={`w-full flex items-center justify-between gap-3 p-3 min-h-[48px] rounded-xl border text-left transition-colors ${checked
                           ? 'border-brand-600 bg-brand-50/60 text-ink'
                           : 'border-ink/15 bg-surface-50 hover:border-ink/30 text-ink'
                           }`}
                       >
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-start gap-2.5 min-w-0">
                           <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${checked ? 'border-brand-600 bg-brand-600' : 'border-ink/30'
+                            className={`w-4 h-4 mt-0.5 rounded-full border flex items-center justify-center shrink-0 ${checked ? 'border-brand-600 bg-brand-600' : 'border-ink/30'
                               }`}
                           >
                             {checked && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                           </span>
-                          <span className="text-xs sm:text-sm font-medium">{s.name}</span>
+                          <div className="min-w-0">
+                            <span className="text-xs sm:text-sm font-medium text-ink block">{sizeTitle}</span>
+                            {sizeDetails && (
+                              <span className="text-xs text-ink-muted block mt-0.5">{sizeDetails}</span>
+                            )}
+                          </div>
                         </div>
-                        <span className="text-xs font-medium text-ink-light tabular-nums">
-                          {s.extraPrice === 0 ? (isBn ? 'সাধারণ' : 'Included') : `+${formatBDT(s.extraPrice)}`}
-                        </span>
+                        <div className="text-right tabular-nums shrink-0">
+                          <span className="text-sm font-semibold text-ink block">
+                            {formatBDT(fullSizePrice)}
+                          </span>
+                          {s.extraPrice > 0 && (
+                            <span className="text-[11px] text-ink-muted block">
+                              +{formatBDT(s.extraPrice)}
+                            </span>
+                          )}
+                        </div>
                       </button>
                     );
                   })}

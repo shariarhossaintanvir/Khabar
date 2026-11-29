@@ -18,6 +18,8 @@ import {
 import { RestaurantCard } from '../common/RestaurantCard';
 import { CategoryIcon } from '../common/CategoryIcon';
 import { FoodImage } from '../common/FoodImage';
+import { SearchSuggestionsDropdown } from '../common/SearchSuggestionsDropdown';
+import { useCatalogSearch } from '../../hooks/useCatalogSearch';
 
 export const HomeView: React.FC = () => {
   const {
@@ -38,10 +40,13 @@ export const HomeView: React.FC = () => {
   const [budgetTab, setBudgetTab] = useState<150 | 250 | 350>(250);
   const isBn = language === 'bn';
 
-  const handleHeroSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    navigateTo('restaurants');
-  };
+  const heroSearch = useCatalogSearch({
+    query: searchQuery,
+    restaurants,
+    onSelectDish: ({ item, restaurant }) => openFoodModal(item, restaurant),
+    onSelectRestaurant: (rest) => openRestaurantDetail(rest.id),
+    onSubmitFallback: () => navigateTo('restaurants'),
+  });
 
   const handleCategoryClick = (category: FoodCategory) => {
     navigateTo('restaurants', { categoryId: category.id });
@@ -109,28 +114,54 @@ export const HomeView: React.FC = () => {
             </p>
 
             {/* Primary Action: Hero Search */}
-            <form onSubmit={handleHeroSearch} className="max-w-xl">
-              <div className="flex items-center gap-2 p-2 bg-surface-warm rounded-xl border border-ink/20 focus-within:border-brand-600 shadow-card transition-colors duration-300 ease-craft">
-                <div className="flex-1 flex items-center gap-2 pl-2 min-w-0">
-                  <Search className="w-4 h-4 text-ink-muted shrink-0 stroke-[1.5]" />
-                  <input
-                    type="search"
-                    aria-label={t.searchPlaceholder}
-                    placeholder={t.searchShort}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-transparent h-10 body-6 sm:body-3 text-ink placeholder:text-ink-muted focus:outline-none min-w-0"
-                  />
+            <div ref={heroSearch.containerRef} className="relative max-w-xl">
+              <form onSubmit={heroSearch.handleSubmit}>
+                <div className="flex items-center gap-2 p-2 bg-surface-warm rounded-xl border border-ink/20 focus-within:border-brand-600 shadow-card transition-colors duration-300 ease-craft">
+                  <div className="flex-1 flex items-center gap-2 pl-2 min-w-0">
+                    <Search className="w-4 h-4 text-ink-muted shrink-0 stroke-[1.5]" />
+                    <input
+                      type="search"
+                      role="combobox"
+                      aria-expanded={heroSearch.isOpen && !!searchQuery.trim()}
+                      aria-controls="hero-search-suggestions"
+                      aria-autocomplete="list"
+                      aria-label={t.searchPlaceholder}
+                      placeholder={t.searchShort}
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        heroSearch.setIsOpen(true);
+                      }}
+                      onFocus={() => heroSearch.setIsOpen(true)}
+                      onKeyDown={heroSearch.handleKeyDown}
+                      className="w-full bg-transparent h-10 body-6 sm:body-3 text-ink placeholder:text-ink-muted focus:outline-none min-w-0"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 min-h-[44px] rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-[0.98] active:translate-y-px text-white button-sm transition-colors duration-300 ease-craft inline-flex items-center gap-2 shrink-0"
+                  >
+                    <span>{t.findFood}</span>
+                    <ArrowRight className="w-4 h-4 stroke-[1.5]" />
+                  </button>
                 </div>
-                <button
-                  type="submit"
-                  className="px-4 py-2 min-h-[44px] rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-[0.98] active:translate-y-px text-white button-sm transition-colors duration-300 ease-craft inline-flex items-center gap-2 shrink-0"
-                >
-                  <span>{t.findFood}</span>
-                  <ArrowRight className="w-4 h-4 stroke-[1.5]" />
-                </button>
-              </div>
-            </form>
+              </form>
+
+              <SearchSuggestionsDropdown
+                id="hero-search-suggestions"
+                isOpen={heroSearch.isOpen}
+                query={searchQuery}
+                results={heroSearch.results}
+                activeIndex={heroSearch.activeIndex}
+                onHoverIndex={heroSearch.setActiveIndex}
+                onSelectDish={heroSearch.handleSelectDish}
+                onSelectRestaurant={heroSearch.handleSelectRestaurant}
+                onViewAll={() => {
+                  heroSearch.setIsOpen(false);
+                  navigateTo('restaurants');
+                }}
+              />
+            </div>
 
             {/* Calm inline quick dish suggestions (kept subordinate to Hero Search CTA) */}
             <div className="flex items-center gap-1 overflow-x-auto hide-scrollbar whitespace-nowrap caption-4">

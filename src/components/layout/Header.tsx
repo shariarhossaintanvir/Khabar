@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useKhabar, PortalMode } from '../../context/KhabarContext';
 import { FoodImage } from '../common/FoodImage';
+import { SearchSuggestionsDropdown } from '../common/SearchSuggestionsDropdown';
+import { useCatalogSearch } from '../../hooks/useCatalogSearch';
 
 export const Header: React.FC = () => {
   const {
@@ -39,19 +41,26 @@ export const Header: React.FC = () => {
     unreadNotificationsCount,
     restaurants,
     openRestaurantDetail,
+    openFoodModal,
   } = useKhabar();
 
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isPortalDropdownOpen, setIsPortalDropdownOpen] = useState(false);
   const portalMenuRef = useRef<HTMLDivElement>(null);
 
   const isBn = language === 'bn';
 
+  const headerSearch = useCatalogSearch({
+    query: searchQuery,
+    restaurants,
+    onSelectDish: ({ item, restaurant }) => openFoodModal(item, restaurant),
+    onSelectRestaurant: (rest) => openRestaurantDetail(rest.id),
+    onSubmitFallback: () => navigateTo('restaurants'),
+  });
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsPortalDropdownOpen(false);
-        setIsSearchFocused(false);
       }
     };
     const onPointerDown = (e: MouseEvent) => {
@@ -66,30 +75,6 @@ export const Header: React.FC = () => {
       document.removeEventListener('mousedown', onPointerDown);
     };
   }, []);
-
-  const searchResults = searchQuery.trim()
-    ? restaurants
-      .filter(
-        (r) =>
-          r.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          r.bengaliName.includes(searchQuery) ||
-          r.cuisine.some((c) => c.toLowerCase().includes(searchQuery.toLowerCase())) ||
-          r.menuItems.some(
-            (m) =>
-              m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              m.bengaliName.includes(searchQuery)
-          )
-      )
-      .slice(0, 5)
-    : [];
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigateTo('restaurants');
-      setIsSearchFocused(false);
-    }
-  };
 
   const portalOptions: { mode: PortalMode; label: string; icon: React.ReactNode; badge: string }[] = [
     {
@@ -257,53 +242,44 @@ export const Header: React.FC = () => {
         </div>
 
         {/* Center Search (Tablet & Desktop) */}
-        <div className="hidden md:flex flex-1 max-w-md mx-2 relative">
-          <form onSubmit={handleSearchSubmit} className="w-full">
+        <div ref={headerSearch.containerRef} className="hidden md:flex flex-1 max-w-md mx-2 relative">
+          <form onSubmit={headerSearch.handleSubmit} className="w-full">
             <div className="relative flex items-center">
               <Search className="w-4 h-4 text-ink-muted absolute left-3 pointer-events-none stroke-[1.5]" />
               <input
                 type="search"
+                role="combobox"
+                aria-expanded={headerSearch.isOpen && !!searchQuery.trim()}
+                aria-controls="header-search-suggestions"
+                aria-autocomplete="list"
                 aria-label={t.searchPlaceholder}
                 placeholder={t.searchPlaceholder}
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onFocus={() => setIsSearchFocused(true)}
-                onBlur={() => setTimeout(() => setIsSearchFocused(false), 180)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  headerSearch.setIsOpen(true);
+                }}
+                onFocus={() => headerSearch.setIsOpen(true)}
+                onKeyDown={headerSearch.handleKeyDown}
                 className="w-full pl-9 pr-3 h-10 bg-surface-100 hover:bg-surface-200/70 focus:bg-surface-50 text-sm text-ink placeholder:text-ink-muted rounded-xl border border-ink/10 focus:border-brand-600 focus:outline-none transition-colors"
               />
             </div>
           </form>
 
-          {isSearchFocused && searchResults.length > 0 && (
-            <div className="absolute top-11 left-0 right-0 bg-surface-50 rounded-xl shadow-popover border border-ink/10 p-1.5 z-50">
-              <span className="text-xs font-medium text-ink-muted px-2.5 py-1 block">
-                {isBn ? 'রেস্তোরাঁ ও খাবার' : 'Matching kitchens'}
-              </span>
-              {searchResults.map((rest) => (
-                <button
-                  type="button"
-                  key={rest.id}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    openRestaurantDetail(rest.id);
-                    setIsSearchFocused(false);
-                  }}
-                  className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-surface-100 transition-colors text-left"
-                >
-                  <FoodImage src={rest.logo} alt={rest.name} className="w-9 h-9 rounded-lg object-cover shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <span className="font-medium text-sm text-ink block truncate">
-                      {isBn ? rest.bengaliName : rest.name}
-                    </span>
-                    <span className="text-xs text-ink-muted truncate block">
-                      {rest.cuisine.slice(0, 2).join(', ')} · {rest.deliveryTime}
-                    </span>
-                  </div>
-                  <span className="text-xs font-medium text-ink tabular-nums shrink-0">{rest.rating}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <SearchSuggestionsDropdown
+            id="header-search-suggestions"
+            isOpen={headerSearch.isOpen}
+            query={searchQuery}
+            results={headerSearch.results}
+            activeIndex={headerSearch.activeIndex}
+            onHoverIndex={headerSearch.setActiveIndex}
+            onSelectDish={headerSearch.handleSelectDish}
+            onSelectRestaurant={headerSearch.handleSelectRestaurant}
+            onViewAll={() => {
+              headerSearch.setIsOpen(false);
+              navigateTo('restaurants');
+            }}
+          />
         </div>
 
         {/* Right Actions */}
