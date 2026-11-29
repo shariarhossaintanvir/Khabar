@@ -114,10 +114,17 @@ export const RestaurantDetailView: React.FC = () => {
           <div className="px-4 sm:px-6 py-4 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className={`font-display font-semibold text-2xl sm:text-3xl text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+                <h1
+                  lang={isBn ? 'bn' : 'en'}
+                  className={`font-heading-display font-semibold text-2xl sm:text-3xl text-ink ${isBn ? 'font-bengali-heading' : ''
+                    }`}
+                >
                   {isBn ? restaurant.bengaliName : restaurant.name}
                 </h1>
-                <span className="font-bengali text-sm text-ink-muted">
+                <span
+                  lang={isBn ? 'en' : 'bn'}
+                  className={`text-sm text-ink-muted ${isBn ? 'font-sans' : 'font-bengali'}`}
+                >
                   {isBn ? restaurant.name : restaurant.bengaliName}
                 </span>
                 <span
@@ -243,7 +250,11 @@ export const RestaurantDetailView: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="flex items-baseline justify-between mb-5">
           <div>
-            <h2 className={`font-display font-semibold text-lg sm:text-xl text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+            <h2
+              lang={isBn ? 'bn' : 'en'}
+              className={`font-heading-display font-semibold text-lg sm:text-xl text-ink ${isBn ? 'font-bengali-heading' : ''
+                }`}
+            >
               {activeCategory === 'All' ? (isBn ? 'সম্পূর্ণ মেনু' : 'Menu') : activeCategory}
             </h2>
             <span className="text-xs text-ink-muted tabular-nums">
@@ -292,10 +303,18 @@ export const RestaurantDetailView: React.FC = () => {
                         )}
                       </div>
 
-                      <h3 className={`font-display font-semibold text-sm sm:text-base text-ink leading-snug ${isBn ? 'font-bengali-heading' : ''}`}>
+                      <h3
+                        lang={isBn ? 'bn' : 'en'}
+                        className={`font-semibold text-sm sm:text-base text-ink leading-snug ${isBn ? 'font-bengali' : 'font-sans'
+                          }`}
+                      >
                         {isBn ? item.bengaliName : item.name}
                       </h3>
-                      <p className="font-bengali text-xs text-ink-muted mt-0.5 truncate">
+                      <p
+                        lang={isBn ? 'en' : 'bn'}
+                        className={`text-xs text-ink-muted mt-0.5 truncate ${isBn ? 'font-sans' : 'font-bengali'
+                          }`}
+                      >
                         {isBn ? item.name : item.bengaliName}
                       </p>
 
@@ -305,7 +324,7 @@ export const RestaurantDetailView: React.FC = () => {
                     </div>
 
                     <div className="pt-3 flex items-baseline gap-2 tabular-nums">
-                      <span className="font-display font-semibold text-sm sm:text-base text-ink">
+                      <span className="font-semibold text-sm sm:text-base text-ink">
                         {formatBDT(item.price)}
                       </span>
                       {item.originalPrice && (
@@ -349,7 +368,11 @@ export const RestaurantDetailView: React.FC = () => {
         <div className="mt-12 pt-8 border-t border-ink/10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
             <div>
-              <h2 className={`font-display font-semibold text-lg sm:text-xl text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+              <h2
+                lang={isBn ? 'bn' : 'en'}
+                className={`font-heading-display font-semibold text-lg sm:text-xl text-ink ${isBn ? 'font-bengali-heading' : ''
+                  }`}
+              >
                 {isBn ? 'গ্রাহক মতামত ও রেটিং' : 'Customer reviews'}
               </h2>
               <p className="text-xs text-ink-muted mt-0.5 tabular-nums">

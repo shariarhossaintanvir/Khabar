@@ -120,7 +120,7 @@ export const CartDrawer: React.FC = () => {
               <ShoppingBag className="w-4 h-4 stroke-[1.75]" />
             </div>
             <div className="min-w-0">
-              <h3 id="cart-drawer-title" className={`font-display font-semibold text-base text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+              <h3 id="cart-drawer-title" className={`font-semibold text-base text-ink ${isBn ? 'font-bengali' : 'font-sans'}`}>
                 {t.bag}
               </h3>
               {cart.length > 0 && (
@@ -198,7 +198,7 @@ export const CartDrawer: React.FC = () => {
               <div className="w-12 h-12 rounded-xl bg-surface-100 text-ink-muted flex items-center justify-center mb-3 border border-ink/10">
                 <ShoppingBag className="w-5 h-5 stroke-[1.5]" />
               </div>
-              <h4 className={`font-display font-semibold text-base text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+              <h4 className={`font-semibold text-base text-ink ${isBn ? 'font-bengali' : 'font-sans'}`}>
                 {t.emptyBagTitle}
               </h4>
               <p className="text-xs text-ink-muted mt-1 max-w-xs leading-relaxed">
@@ -226,7 +226,11 @@ export const CartDrawer: React.FC = () => {
                   />
 
                   <div className="flex-1 min-w-0">
-                    <h4 className={`font-display font-medium text-sm text-ink leading-snug ${isBn ? 'font-bengali-heading' : ''}`}>
+                    <h4
+                      lang={isBn ? 'bn' : 'en'}
+                      className={`font-medium text-sm text-ink leading-snug ${isBn ? 'font-bengali' : 'font-sans'
+                        }`}
+                    >
                       {isBn ? item.menuItem.bengaliName : item.menuItem.name}
                     </h4>
 
@@ -297,7 +301,7 @@ export const CartDrawer: React.FC = () => {
                     </div>
                   </div>
 
-                  <span className="font-display font-semibold text-sm text-ink tabular-nums shrink-0">
+                  <span className="font-semibold text-sm text-ink tabular-nums shrink-0">
                     {formatBDT(item.itemTotal)}
                   </span>
                 </div>
@@ -306,7 +310,7 @@ export const CartDrawer: React.FC = () => {
               {/* Real Menu Suggestions from Same Kitchen */}
               {menuSuggestions.length > 0 && (
                 <div className="pt-4 mt-4 border-t border-ink/10">
-                  <span className="font-display font-medium text-xs text-ink block mb-2.5">
+                  <span className="font-medium text-xs text-ink block mb-2.5">
                     {isBn ? `${targetRestaurant.bengaliName}-এর আরও পদ` : `More from ${targetRestaurant.name}`}
                   </span>
                   <div className="flex gap-2.5 overflow-x-auto pb-1 hide-scrollbar">
@@ -426,8 +430,8 @@ export const CartDrawer: React.FC = () => {
               </div>
 
               <div className="pt-2 border-t border-ink/10 flex justify-between items-baseline text-ink">
-                <span className="font-display font-semibold text-sm">{t.total}</span>
-                <span className="font-display font-semibold text-lg text-ink">
+                <span className="font-semibold text-sm">{t.total}</span>
+                <span className="font-semibold text-lg text-ink tabular-nums">
                   {formatBDT(total)}
                 </span>
               </div>

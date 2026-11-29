@@ -163,7 +163,12 @@ export const RestaurantsView: React.FC = () => {
               <MapPin className="w-3.5 h-3.5 stroke-[1.75]" />
               <span>{isBn ? selectedLocation.bengaliName : `${selectedLocation.name}, ${selectedLocation.city}`}</span>
             </button>
-            <h1 className={`font-display font-semibold text-2xl sm:text-3xl text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+            <h1
+              lang={isBn ? 'bn' : 'en'}
+              className={`font-heading-display font-semibold text-2xl sm:text-3xl text-ink ${
+                isBn ? 'font-bengali-heading' : ''
+              }`}
+            >
               {isBn
                 ? `${selectedLocation.bengaliName} এলাকার রেস্তোরাঁ`
                 : `Restaurants in ${selectedLocation.name}`}

@@ -936,8 +936,16 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => clearInterval(interval);
   }, []);
 
-  // Currency Formatter
-  const formatBDT = (amount: number) => `৳${Math.round(amount).toLocaleString('en-IN')}`;
+  // Currency Formatter (Bilingual: ৳৩৩০, ৳১,২৫০ in Bengali and ৳330 in English)
+  const formatBDT = useCallback(
+    (amount: number) => {
+      const formatted = language === 'bn'
+        ? Math.round(amount).toLocaleString('bn-BD')
+        : Math.round(amount).toLocaleString('en-IN');
+      return `৳${formatted}`;
+    },
+    [language]
+  );
 
   // Navigation
   const navigateTo = (view: KhabarView, params?: { restaurantId?: string; categoryId?: string; orderId?: string }) => {

@@ -208,10 +208,16 @@ export const Header: React.FC = () => {
               খ
             </span>
             <div className="leading-none">
-              <span className="font-display font-semibold text-lg text-ink block tracking-tight">
+              <span
+                lang={isBn ? 'bn' : 'en'}
+                className="font-heading-display font-semibold text-lg text-ink block tracking-tight"
+              >
                 {isBn ? 'খাবার' : 'Khabar'}
               </span>
-              <span className="text-[11px] text-ink-muted block mt-0.5">
+              <span
+                lang={isBn ? 'en' : 'bn'}
+                className={`text-[11px] text-ink-muted block mt-0.5 ${isBn ? 'font-sans' : 'font-bengali'}`}
+              >
                 {isBn ? 'Khabar · ঢাকা' : 'খাবার · Dhaka'}
               </span>
             </div>

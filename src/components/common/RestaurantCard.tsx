@@ -109,12 +109,19 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <h3
-                className={`font-display title-3 font-semibold text-ink group-hover:text-brand-700 transition-colors duration-300 ease-craft truncate ${isBn ? 'font-bengali-heading' : ''
-                  }`}
+                lang={isBn ? 'bn' : 'en'}
+                className={`title-3 font-semibold text-ink group-hover:text-brand-700 transition-colors duration-300 ease-craft truncate ${
+                  isBn ? 'font-bengali' : 'font-sans'
+                }`}
               >
                 {isBn ? restaurant.bengaliName : restaurant.name}
               </h3>
-              <span className={`caption-5 text-ink-muted block truncate mt-0.5 ${isBn ? '' : 'font-bengali'}`}>
+              <span
+                lang={isBn ? 'en' : 'bn'}
+                className={`caption-5 text-ink-muted block truncate mt-0.5 ${
+                  isBn ? 'font-sans' : 'font-bengali'
+                }`}
+              >
                 {isBn ? restaurant.name : restaurant.bengaliName}
               </span>
             </div>

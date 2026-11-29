@@ -146,12 +146,17 @@ export const FoodDetailModal: React.FC = () => {
             <div className="min-w-0">
               <h3
                 id="food-modal-title"
-                className={`font-display font-semibold text-base sm:text-lg text-ink truncate ${isBn ? 'font-bengali-heading' : ''
+                lang={isBn ? 'bn' : 'en'}
+                className={`font-semibold text-base sm:text-lg text-ink truncate ${isBn ? 'font-bengali' : 'font-sans'
                   }`}
               >
                 {isBn ? item.bengaliName : item.name}
               </h3>
-              <p className="text-xs text-ink-muted truncate">
+              <p
+                lang={isBn ? 'en' : 'bn'}
+                className={`text-xs text-ink-muted truncate ${selectionParts.length > 0 ? '' : isBn ? 'font-sans' : 'font-bengali'
+                  }`}
+              >
                 {selectionParts.length > 0
                   ? selectionParts.join(' · ')
                   : isBn
@@ -162,7 +167,7 @@ export const FoodDetailModal: React.FC = () => {
             <div className="text-right shrink-0 tabular-nums">
               <span
                 key={priceHighlightKey}
-                className={`font-display font-semibold text-base sm:text-lg text-ink block px-1.5 py-0.5 rounded-md ${priceHighlightKey > 0 ? 'animate-khabar-price-highlight' : ''
+                className={`font-semibold text-base sm:text-lg text-ink block px-1.5 py-0.5 rounded-md ${priceHighlightKey > 0 ? 'animate-khabar-price-highlight' : ''
                   }`}
               >
                 {formatBDT(singlePrice)}
@@ -177,7 +182,11 @@ export const FoodDetailModal: React.FC = () => {
 
           <div className="p-5 space-y-5">
             <div>
-              <p className="font-bengali text-xs text-brand-700 font-medium mb-1">
+              <p
+                lang={isBn ? 'en' : 'bn'}
+                className={`text-xs text-brand-700 font-medium mb-1 ${isBn ? 'font-sans' : 'font-bengali'
+                  }`}
+              >
                 {isBn ? item.name : item.bengaliName}
               </p>
               <p className="text-xs sm:text-sm text-ink-light leading-relaxed">
@@ -195,7 +204,7 @@ export const FoodDetailModal: React.FC = () => {
             {item.sizes && item.sizes.length > 0 && (
               <div className="border-t border-ink/10 pt-4">
                 <div className="flex items-center justify-between mb-2.5">
-                  <h4 className="font-display font-medium text-sm text-ink">
+                  <h4 className="font-medium text-sm text-ink">
                     {isBn ? 'পরিমাণ / সাইজ' : 'Portion size'}
                   </h4>
                   <span className="text-xs text-brand-700 font-medium">
@@ -232,7 +241,7 @@ export const FoodDetailModal: React.FC = () => {
                             {checked && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                           </span>
                           <div className="min-w-0">
-                            <span className="text-xs sm:text-sm font-medium text-ink block">{sizeTitle}</span>
+                            <span className="text-xs sm:text-sm font-semibold text-ink block">{sizeTitle}</span>
                             {sizeDetails && (
                               <span className="text-xs text-ink-muted block mt-0.5">{sizeDetails}</span>
                             )}
@@ -259,7 +268,7 @@ export const FoodDetailModal: React.FC = () => {
             {item.sauces && item.sauces.length > 0 && (
               <div className="border-t border-ink/10 pt-4">
                 <div className="flex items-center justify-between mb-2.5">
-                  <h4 className="font-display font-medium text-sm text-ink">
+                  <h4 className="font-medium text-sm text-ink">
                     {isBn ? 'সস পছন্দ করুন' : 'Sauces'}
                   </h4>
                   <span className="text-xs text-ink-muted">{isBn ? 'ঐচ্ছিক' : 'Optional'}</span>
@@ -290,7 +299,7 @@ export const FoodDetailModal: React.FC = () => {
             {/* 3. Add-ons */}
             <div className="border-t border-ink/10 pt-4">
               <div className="flex items-center justify-between mb-2.5">
-                <h4 className="font-display font-medium text-sm text-ink">
+                <h4 className="font-medium text-sm text-ink">
                   {isBn ? 'অতিরিক্ত টপিং' : 'Add-ons'}
                 </h4>
                 <span className="text-xs text-ink-muted">{isBn ? 'ঐচ্ছিক' : 'Optional'}</span>

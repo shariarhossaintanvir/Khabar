@@ -37,22 +37,24 @@
     overflow-x: hidden;
     margin: 0;
     padding: 0;
-    font-family: 'DM Sans', 'Hind Siliguri', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Be Vietnam Pro', 'Noto Sans Bengali', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     line-height: 1.5;
   }
 
-  /* Bengali script line-height and zero tracking so matras & conjuncts never clip */
+  /* Bengali script line-height and normal tracking so matras & conjuncts never clip */
   html[lang="bn"] body {
+    font-family: 'Noto Sans Bengali', 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     line-height: 1.65;
-    letter-spacing: 0;
+    letter-spacing: normal;
   }
 
   html[lang="bn"] h1,
   html[lang="bn"] h2,
   html[lang="bn"] h3,
   html[lang="bn"] h4 {
-    line-height: 1.38;
-    letter-spacing: 0 !important;
+    font-family: 'Noto Sans Bengali', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    line-height: 1.4;
+    letter-spacing: normal !important;
   }
 
   /* Accessible keyboard focus indicator */
@@ -66,41 +68,64 @@
     width: 6px;
     height: 6px;
   }
+
   ::-webkit-scrollbar-track {
     background: #f2ede4;
   }
+
   ::-webkit-scrollbar-thumb {
     background: #c3b8a7;
     border-radius: 9999px;
   }
+
   ::-webkit-scrollbar-thumb:hover {
     background: #8a8074;
   }
 }
 
+/* Typography Pairing: Noto Sans Bengali (Bangla) + Be Vietnam Pro (English) */
+.font-sans,
+.font-sans-ui,
+.font-display,
+.font-heading-display,
+.heading-serif {
+  font-family: 'Be Vietnam Pro', 'Noto Sans Bengali', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html[lang="bn"] .font-heading-display,
+html[lang="bn"] .heading-serif,
+.font-bengali-heading,
+[lang="bn"].font-heading-display,
+[lang="bn"].heading-serif {
+  font-family: 'Noto Sans Bengali', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  letter-spacing: normal !important;
+  line-height: 1.4 !important;
+}
+
 .font-bengali {
-  font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'DM Sans', sans-serif;
-  letter-spacing: 0 !important;
+  font-family: 'Noto Sans Bengali', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  letter-spacing: normal !important;
   line-height: 1.6;
 }
 
-.font-bengali-heading {
-  font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Plus Jakarta Sans', sans-serif;
-  letter-spacing: 0 !important;
-  line-height: 1.35;
+/* Explicit lang attribute styling for dual-language labels */
+[lang="bn"] {
+  font-family: 'Noto Sans Bengali', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  letter-spacing: normal !important;
 }
 
-html[lang="bn"] h1,
-html[lang="bn"] h2,
-html[lang="bn"] h3,
-html[lang="bn"] h4,
+[lang="en"] {
+  font-family: 'Be Vietnam Pro', 'Noto Sans Bengali', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Normal letter-spacing and ample line-height for vowel signs & conjuncts in Bengali */
 html[lang="bn"] p,
 html[lang="bn"] span,
 html[lang="bn"] button,
 html[lang="bn"] a,
-html[lang="bn"] label {
-  letter-spacing: 0 !important;
-  line-height: 1.45 !important;
+html[lang="bn"] label,
+html[lang="bn"] input {
+  letter-spacing: normal !important;
 }
 
 .tabular-nums {
@@ -111,6 +136,7 @@ html[lang="bn"] label {
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 .hide-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -119,6 +145,7 @@ html[lang="bn"] label {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -138,50 +165,63 @@ html[lang="bn"] label {
 
 /* Reusable semantic text styles aligned to the Tailwind type scale */
 .heading-1 {
-  @apply text-2xl sm:text-4xl lg:text-5xl font-semibold leading-tight;
+  @apply text-2xl sm:text-4xl lg:text-5xl font-bold leading-tight;
   text-wrap: balance;
 }
+
 .heading-3 {
-  @apply text-2xl sm:text-4xl font-semibold leading-8 sm:leading-10;
+  @apply text-2xl sm:text-4xl font-bold leading-8 sm:leading-10;
   text-wrap: balance;
 }
+
 .heading-4 {
   @apply text-xl sm:text-2xl font-semibold;
   text-wrap: balance;
 }
+
 .heading-5 {
   @apply text-lg sm:text-xl font-semibold;
   text-wrap: balance;
 }
+
 .title-3 {
-  @apply text-base font-medium leading-6;
+  @apply text-base font-semibold leading-6;
 }
+
 .title-4 {
-  @apply text-sm font-medium leading-5;
+  @apply text-sm font-semibold leading-5;
 }
+
 .body-3 {
   @apply text-base font-normal leading-6;
   text-wrap: pretty;
 }
+
 .body-5 {
   @apply text-sm font-medium leading-5;
 }
+
 .body-6 {
   @apply text-sm font-normal leading-5;
   text-wrap: pretty;
 }
+
 .button-md {
   @apply text-base font-semibold leading-6;
 }
+
 .button-sm {
   @apply text-sm font-semibold leading-5;
 }
+
 .caption-3 {
   @apply text-xs font-semibold leading-4;
 }
+
 .caption-4 {
   @apply text-xs font-medium leading-4;
 }
+
 .caption-5 {
   @apply text-xs font-normal leading-4;
 }
@@ -201,48 +241,115 @@ html[lang="bn"] label {
 }
 
 @keyframes khabar-backdrop-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes khabar-sheet-up {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes khabar-dialog-in {
-  from { opacity: 0; transform: scale(0.985); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes khabar-drawer-in {
-  from { opacity: 0; transform: translateX(24px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes khabar-badge-overshoot {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.24); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+
+  45% {
+    transform: scale(1.24);
+  }
+
+  100% {
+    transform: scale(1);
+  }
 }
 
 @keyframes khabar-heart-arc {
-  0% { opacity: 0; stroke-dashoffset: 28; transform: scale(0.85); }
-  45% { opacity: 1; stroke-dashoffset: 0; transform: scale(1.06); }
-  100% { opacity: 0; stroke-dashoffset: -14; transform: scale(1.12); }
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 28;
+    transform: scale(0.85);
+  }
+
+  45% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    transform: scale(1.06);
+  }
+
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -14;
+    transform: scale(1.12);
+  }
 }
 
 @keyframes khabar-price-highlight {
-  0% { background-color: rgba(214, 56, 28, 0.16); }
-  100% { background-color: transparent; }
+  0% {
+    background-color: rgba(214, 56, 28, 0.16);
+  }
+
+  100% {
+    background-color: transparent;
+  }
 }
 
 @keyframes khabar-nudge-x {
-  0% { transform: translateX(0); }
-  25% { transform: translateX(-3px); }
-  55% { transform: translateX(3px); }
-  80% { transform: translateX(-2px); }
-  100% { transform: translateX(0); }
+  0% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-3px);
+  }
+
+  55% {
+    transform: translateX(3px);
+  }
+
+  80% {
+    transform: translateX(-2px);
+  }
+
+  100% {
+    transform: translateX(0);
+  }
 }
 
 .animate-khabar-backdrop-in {
@@ -282,6 +389,7 @@ html[lang="bn"] label {
   html {
     scroll-behavior: auto;
   }
+
   *,
   *::before,
   *::after {

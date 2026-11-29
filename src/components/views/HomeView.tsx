@@ -101,7 +101,8 @@ export const HomeView: React.FC = () => {
             </button>
 
             <h1
-              className={`font-display heading-3 max-w-[680px] text-ink tracking-tight ${isBn ? 'font-bengali-heading' : ''
+              lang={isBn ? 'bn' : 'en'}
+              className={`font-heading-display heading-3 font-bold max-w-[680px] text-ink tracking-tight ${isBn ? 'font-bengali-heading' : ''
                 }`}
             >
               {t.heroHeadingLine1}
@@ -203,7 +204,11 @@ export const HomeView: React.FC = () => {
                     <span className="caption-4 text-brand-700 block">
                       {isBn ? 'ঢাকার জনপ্রিয় রান্নাঘর' : 'Featured Dhaka kitchen'}
                     </span>
-                    <span className={`font-display title-3 font-semibold text-ink block truncate mt-0.5 ${isBn ? 'font-bengali-heading' : ''}`}>
+                    <span
+                      lang={isBn ? 'bn' : 'en'}
+                      className={`title-3 font-semibold text-ink block truncate mt-0.5 ${isBn ? 'font-bengali' : 'font-sans'
+                        }`}
+                    >
                       {isBn ? featuredKitchen.bengaliName : featuredKitchen.name}
                     </span>
                     <span className="caption-5 text-ink-muted block truncate mt-0.5">
@@ -228,7 +233,10 @@ export const HomeView: React.FC = () => {
       {/* 2. CATEGORY STRIP */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-3 sm:pt-6 pb-1 sm:pb-2">
         <div className="flex items-center justify-between mb-2 sm:mb-3">
-          <h2 className={`font-display title-3 sm:heading-5 text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+          <h2
+            lang={isBn ? 'bn' : 'en'}
+            className={`font-heading-display title-3 sm:heading-5 text-ink ${isBn ? 'font-bengali-heading' : ''}`}
+          >
             {t.exploreCategories}
           </h2>
           <button
@@ -262,7 +270,10 @@ export const HomeView: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-3 pb-4 sm:py-6 lg:py-8">
         <div className="flex items-end justify-between gap-3 mb-3 sm:mb-4">
           <div>
-            <h2 className={`font-display heading-4 text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+            <h2
+              lang={isBn ? 'bn' : 'en'}
+              className={`font-heading-display heading-4 text-ink ${isBn ? 'font-bengali-heading' : ''}`}
+            >
               {t.popularNearYou}
             </h2>
             <p className={`caption-4 sm:body-6 text-ink-muted mt-0.5 hidden sm:block ${isBn ? 'font-bengali' : ''}`}>
@@ -290,7 +301,10 @@ export const HomeView: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="flex items-end justify-between gap-3 mb-4">
           <div>
-            <h2 className={`font-display heading-4 text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+            <h2
+              lang={isBn ? 'bn' : 'en'}
+              className={`font-heading-display heading-4 text-ink ${isBn ? 'font-bengali-heading' : ''}`}
+            >
               {t.popularFoodTitle}
             </h2>
             <p className={`body-6 text-ink-muted mt-1 ${isBn ? 'font-bengali' : ''}`}>
@@ -322,7 +336,11 @@ export const HomeView: React.FC = () => {
                   <span className="caption-4 text-ink-muted block truncate">
                     {isBn ? parentRest.bengaliName : food.restaurantName}
                   </span>
-                  <h3 className={`font-display title-4 font-semibold text-ink mt-0.5 line-clamp-1 ${isBn ? 'font-bengali-heading' : ''}`}>
+                  <h3
+                    lang={isBn ? 'bn' : 'en'}
+                    className={`title-4 font-semibold text-ink mt-0.5 line-clamp-1 ${isBn ? 'font-bengali' : 'font-sans'
+                      }`}
+                  >
                     {isBn ? food.bengaliName : food.name}
                   </h3>
                   <p className="caption-5 text-ink-muted mt-1 line-clamp-2">
@@ -332,7 +350,7 @@ export const HomeView: React.FC = () => {
 
                 <div className="px-3 py-2 rounded-lg bg-surface-100 flex items-center justify-between gap-2">
                   <div className="flex items-baseline gap-2 tabular-nums">
-                    <span className="font-display title-4 font-semibold text-ink">
+                    <span className="title-4 font-semibold text-ink">
                       {formatBDT(food.price)}
                     </span>
                     {food.originalPrice && (
@@ -361,7 +379,10 @@ export const HomeView: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="flex items-end justify-between gap-3 mb-4">
           <div>
-            <h2 className={`font-display heading-4 text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+            <h2
+              lang={isBn ? 'bn' : 'en'}
+              className={`font-heading-display heading-4 text-ink ${isBn ? 'font-bengali-heading' : ''}`}
+            >
               {t.bestDealsToday}
             </h2>
             <p className={`body-6 text-ink-muted mt-1 ${isBn ? 'font-bengali' : ''}`}>
@@ -395,7 +416,11 @@ export const HomeView: React.FC = () => {
                 <div className="flex gap-3 items-center">
                   <FoodImage src={deal.image} alt={deal.title} className="w-12 h-12 rounded-lg object-cover shrink-0" />
                   <div className="min-w-0">
-                    <h3 className="font-display title-4 font-semibold text-ink line-clamp-1">
+                    <h3
+                      lang={isBn ? 'bn' : 'en'}
+                      className={`title-4 font-semibold text-ink line-clamp-1 ${isBn ? 'font-bengali' : 'font-sans'
+                        }`}
+                    >
                       {deal.title}
                     </h3>
                     <span className="caption-4 text-ink-light block truncate mt-0.5">
@@ -429,7 +454,11 @@ export const HomeView: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
-            <h2 className={`font-display heading-4 text-ink flex items-center gap-2 ${isBn ? 'font-bengali-heading' : ''}`}>
+            <h2
+              lang={isBn ? 'bn' : 'en'}
+              className={`font-heading-display heading-4 text-ink flex items-center gap-2 ${isBn ? 'font-bengali-heading' : ''
+                }`}
+            >
               <Tag className="w-4 h-4 text-ink-muted shrink-0 stroke-[1.5]" />
               <span>{t.budgetFriendlyTitle}</span>
             </h2>
@@ -473,10 +502,13 @@ export const HomeView: React.FC = () => {
                     <span className="caption-5 text-ink-muted block truncate">
                       {isBn ? parentRest.bengaliName : item.restaurantName}
                     </span>
-                    <h3 className={`font-display title-4 text-ink line-clamp-1 ${isBn ? 'font-bengali-heading' : ''}`}>
+                    <h3
+                      lang={isBn ? 'bn' : 'en'}
+                      className={`title-4 text-ink line-clamp-1 ${isBn ? 'font-bengali' : 'font-sans'}`}
+                    >
                       {isBn ? item.bengaliName : item.name}
                     </h3>
-                    <span className="font-display title-4 font-semibold text-brand-700 tabular-nums block mt-0.5">
+                    <span className="title-4 font-semibold text-brand-700 tabular-nums block mt-0.5">
                       {formatBDT(item.price)}
                     </span>
                   </div>

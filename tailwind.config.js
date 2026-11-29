@@ -54,9 +54,12 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['"DM Sans"', '"Hind Siliguri"', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', '"Hind Siliguri"', 'system-ui', 'sans-serif'],
-        bengali: ['"Hind Siliguri"', '"Noto Sans Bengali"', '"DM Sans"', 'sans-serif'],
+        sans: ['"Be Vietnam Pro"', '"Noto Sans Bengali"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        ui: ['"Be Vietnam Pro"', '"Noto Sans Bengali"', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Be Vietnam Pro"', '"Noto Sans Bengali"', 'system-ui', 'sans-serif'],
+        heading: ['"Be Vietnam Pro"', '"Noto Sans Bengali"', 'system-ui', 'sans-serif'],
+        bengali: ['"Noto Sans Bengali"', '"Be Vietnam Pro"', 'system-ui', '-apple-system', 'sans-serif'],
+        'bengali-heading': ['"Noto Sans Bengali"', '"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {

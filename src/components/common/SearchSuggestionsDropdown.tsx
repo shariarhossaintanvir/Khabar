@@ -90,10 +90,20 @@ export const SearchSuggestionsDropdown: React.FC<SearchSuggestionsDropdownProps>
                         className="w-10 h-10 rounded-lg object-cover shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <span className={`font-medium text-sm text-ink block truncate ${isBn ? 'font-bengali' : ''}`}>
+                        <span
+                          lang={isBn ? 'bn' : 'en'}
+                          className={`font-semibold text-sm text-ink block truncate ${
+                            isBn ? 'font-bengali' : 'font-sans'
+                          }`}
+                        >
                           {isBn ? match.item.bengaliName : match.item.name}
                         </span>
-                        <span className={`text-xs text-ink-muted block truncate ${isBn ? 'font-bengali' : ''}`}>
+                        <span
+                          lang={isBn ? 'bn' : 'en'}
+                          className={`text-xs text-ink-muted block truncate ${
+                            isBn ? 'font-bengali' : 'font-sans'
+                          }`}
+                        >
                           {isBn ? match.restaurant.bengaliName : match.restaurant.name}
                         </span>
                       </div>
@@ -135,7 +145,12 @@ export const SearchSuggestionsDropdown: React.FC<SearchSuggestionsDropdownProps>
                         className="w-10 h-10 rounded-lg object-cover shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <span className={`font-medium text-sm text-ink block truncate ${isBn ? 'font-bengali' : ''}`}>
+                        <span
+                          lang={isBn ? 'bn' : 'en'}
+                          className={`font-semibold text-sm text-ink block truncate ${
+                            isBn ? 'font-bengali' : 'font-sans'
+                          }`}
+                        >
                           {isBn ? rest.bengaliName : rest.name}
                         </span>
                         <span className="text-xs text-ink-muted block truncate">

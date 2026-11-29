@@ -105,7 +105,7 @@ export const CheckoutView: React.FC = () => {
         <div className="w-12 h-12 rounded-xl bg-surface-100 border border-ink/10 flex items-center justify-center text-ink-muted mb-4">
           <ShoppingBag className="w-5 h-5 stroke-[1.5]" />
         </div>
-        <h2 className="font-display font-semibold text-xl text-ink">{t.emptyBagTitle}</h2>
+        <h2 className="font-semibold text-xl text-ink">{t.emptyBagTitle}</h2>
         <p className="text-sm text-ink-muted mt-1 max-w-sm">{t.emptyBagSub}</p>
         <button
           type="button"
@@ -217,7 +217,7 @@ export const CheckoutView: React.FC = () => {
         </button>
 
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-          <h1 className={`font-display font-semibold text-2xl sm:text-3xl text-ink ${isBn ? 'font-bengali-heading' : ''}`}>
+          <h1 className={`font-semibold text-2xl sm:text-3xl text-ink ${isBn ? 'font-bengali' : 'font-sans'}`}>
             {isBn ? 'চেকআউট' : 'Checkout'}
           </h1>
           <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
@@ -232,7 +232,7 @@ export const CheckoutView: React.FC = () => {
             {/* Step 1: Delivery Address */}
             <section className="bg-surface-50 rounded-2xl p-5 sm:p-6 border border-ink/10 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-ink/10 gap-2">
-                <div className="flex items-center gap-2 text-ink font-display font-semibold text-base">
+                <div className="flex items-center gap-2 text-ink font-semibold text-base">
                   <MapPin className="w-4 h-4 text-brand-600 stroke-[1.75]" />
                   <span>{t.stepAddress}</span>
                 </div>
@@ -250,11 +250,10 @@ export const CheckoutView: React.FC = () => {
                       type="button"
                       key={addr.id}
                       onClick={() => handleSelectSavedAddress(addr)}
-                      className={`p-3 rounded-xl border text-left transition-colors ${
-                        selectedAddressId === addr.id
+                      className={`p-3 rounded-xl border text-left transition-colors ${selectedAddressId === addr.id
                           ? 'border-brand-600 bg-brand-50/60 text-ink'
                           : 'border-ink/15 hover:border-ink/30 text-ink'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium">{addr.type}</span>
@@ -286,9 +285,8 @@ export const CheckoutView: React.FC = () => {
                         if (errors.customerName) setErrors((p) => ({ ...p, customerName: undefined }));
                       }}
                       aria-invalid={!!errors.customerName}
-                      className={`w-full pl-9 pr-3 h-11 rounded-xl border bg-surface-warm focus:bg-surface-50 text-sm text-ink focus:outline-none ${
-                        errors.customerName ? 'border-rose-600' : 'border-ink/15 focus:border-brand-600'
-                      }`}
+                      className={`w-full pl-9 pr-3 h-11 rounded-xl border bg-surface-warm focus:bg-surface-50 text-sm text-ink focus:outline-none ${errors.customerName ? 'border-rose-600' : 'border-ink/15 focus:border-brand-600'
+                        }`}
                     />
                   </div>
                   {errors.customerName && (
@@ -314,9 +312,8 @@ export const CheckoutView: React.FC = () => {
                         if (errors.customerPhone) setErrors((p) => ({ ...p, customerPhone: undefined }));
                       }}
                       aria-invalid={!!errors.customerPhone}
-                      className={`w-full pl-9 pr-3 h-11 rounded-xl border bg-surface-warm focus:bg-surface-50 text-sm text-ink focus:outline-none ${
-                        errors.customerPhone ? 'border-rose-600' : 'border-ink/15 focus:border-brand-600'
-                      }`}
+                      className={`w-full pl-9 pr-3 h-11 rounded-xl border bg-surface-warm focus:bg-surface-50 text-sm text-ink focus:outline-none ${errors.customerPhone ? 'border-rose-600' : 'border-ink/15 focus:border-brand-600'
+                        }`}
                     />
                   </div>
                   {errors.customerPhone && (
@@ -379,9 +376,8 @@ export const CheckoutView: React.FC = () => {
                   }}
                   aria-invalid={!!errors.deliveryAddress}
                   placeholder="House 42, Flat 5B, Road 11"
-                  className={`w-full px-3 h-11 rounded-xl border bg-surface-warm focus:bg-surface-50 text-sm text-ink focus:outline-none ${
-                    errors.deliveryAddress ? 'border-rose-600' : 'border-ink/15 focus:border-brand-600'
-                  }`}
+                  className={`w-full px-3 h-11 rounded-xl border bg-surface-warm focus:bg-surface-50 text-sm text-ink focus:outline-none ${errors.deliveryAddress ? 'border-rose-600' : 'border-ink/15 focus:border-brand-600'
+                    }`}
                 />
                 {errors.deliveryAddress && (
                   <p role="alert" className="text-xs text-rose-700 mt-1 flex items-center gap-1">
@@ -408,7 +404,7 @@ export const CheckoutView: React.FC = () => {
             {/* Step 2: Delivery Time */}
             <section className="bg-surface-50 rounded-2xl p-5 sm:p-6 border border-ink/10 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-ink/10">
-                <div className="flex items-center gap-2 text-ink font-display font-semibold text-base">
+                <div className="flex items-center gap-2 text-ink font-semibold text-base">
                   <Clock className="w-4 h-4 text-brand-600 stroke-[1.75]" />
                   <span>{t.stepDeliveryTime}</span>
                 </div>
@@ -432,11 +428,10 @@ export const CheckoutView: React.FC = () => {
                     type="button"
                     key={opt.id}
                     onClick={() => setDeliveryOption(opt.id)}
-                    className={`p-3.5 rounded-xl border text-left transition-colors ${
-                      deliveryOption === opt.id
+                    className={`p-3.5 rounded-xl border text-left transition-colors ${deliveryOption === opt.id
                         ? 'border-brand-600 bg-brand-50/60'
                         : 'border-ink/15 hover:border-ink/30'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-ink">{opt.title}</span>
@@ -469,7 +464,7 @@ export const CheckoutView: React.FC = () => {
             {/* Step 3: Payment */}
             <section className="bg-surface-50 rounded-2xl p-5 sm:p-6 border border-ink/10 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-ink/10">
-                <div className="flex items-center gap-2 text-ink font-display font-semibold text-base">
+                <div className="flex items-center gap-2 text-ink font-semibold text-base">
                   <Banknote className="w-4 h-4 text-brand-600 stroke-[1.75]" />
                   <span>{t.stepPayment}</span>
                 </div>
@@ -487,11 +482,10 @@ export const CheckoutView: React.FC = () => {
                     type="button"
                     key={method.id}
                     onClick={() => setPaymentMethod(method.id)}
-                    className={`p-3.5 rounded-xl border text-left transition-colors ${
-                      paymentMethod === method.id
+                    className={`p-3.5 rounded-xl border text-left transition-colors ${paymentMethod === method.id
                         ? 'border-brand-600 bg-brand-50/60'
                         : 'border-ink/15 hover:border-ink/30'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-ink">{method.label}</span>
@@ -522,9 +516,8 @@ export const CheckoutView: React.FC = () => {
                         setBkashNumber(e.target.value);
                         if (errors.bkashNumber) setErrors((p) => ({ ...p, bkashNumber: undefined }));
                       }}
-                      className={`w-full px-3 h-10 rounded-xl border bg-surface-50 text-sm text-ink focus:outline-none ${
-                        errors.bkashNumber ? 'border-rose-600' : 'border-ink/15 focus:border-brand-600'
-                      }`}
+                      className={`w-full px-3 h-10 rounded-xl border bg-surface-50 text-sm text-ink focus:outline-none ${errors.bkashNumber ? 'border-rose-600' : 'border-ink/15 focus:border-brand-600'
+                        }`}
                     />
                     {errors.bkashNumber && (
                       <p role="alert" className="text-xs text-rose-700 mt-1 flex items-center gap-1">
@@ -542,7 +535,7 @@ export const CheckoutView: React.FC = () => {
           <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-28">
             <div className="bg-surface-50 rounded-2xl p-5 sm:p-6 border border-ink/10 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-ink/10">
-                <h2 className="font-display font-semibold text-base text-ink">
+                <h2 className="font-semibold text-base text-ink">
                   {t.orderSummary}
                 </h2>
                 <span className="text-xs text-ink-muted tabular-nums">
@@ -608,8 +601,8 @@ export const CheckoutView: React.FC = () => {
                 </div>
 
                 <div className="pt-3 border-t border-ink/10 flex justify-between items-baseline text-ink">
-                  <span className="font-display font-semibold text-sm">{t.total}</span>
-                  <span className="font-display font-semibold text-xl text-brand-700">
+                  <span className="font-semibold text-sm">{t.total}</span>
+                  <span className="font-semibold text-xl text-brand-700 tabular-nums">
                     {formatBDT(total)}
                   </span>
                 </div>
