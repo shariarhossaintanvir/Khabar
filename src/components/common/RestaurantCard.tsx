@@ -7,9 +7,14 @@ import { FoodImage } from './FoodImage';
 interface RestaurantCardProps {
   restaurant: Restaurant;
   compact?: boolean;
+  priority?: boolean;
 }
 
-export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, compact = false }) => {
+export const RestaurantCard: React.FC<RestaurantCardProps> = ({
+  restaurant,
+  compact = false,
+  priority = false,
+}) => {
   const {
     openRestaurantDetail,
     toggleFavoriteRestaurant,
@@ -21,13 +26,12 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, comp
 
   const isFav = isRestaurantFavorited(restaurant.id);
   const isBn = language === 'bn';
+  const isFreeDelivery = restaurant.deliveryFee === 0 || restaurant.freeDelivery;
 
   return (
-    <article
-      className="khabar-card rounded-2xl overflow-hidden flex flex-col justify-between group"
-    >
-      {/* Image + Favorite action */}
-      <div className={`relative w-full overflow-hidden bg-surface-100 ${compact ? 'h-36' : 'h-44'}`}>
+    <article className="khabar-card rounded-2xl overflow-hidden flex flex-col justify-between group">
+      {/* Photo + solid flat status/favorite controls (no gradient overlays) */}
+      <div className={`relative w-full overflow-hidden bg-surface-100 ${compact ? 'h-28 sm:h-32' : 'h-32 sm:h-40'}`}>
         <button
           type="button"
           onClick={() => openRestaurantDetail(restaurant.id)}
@@ -37,24 +41,23 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, comp
           <FoodImage
             src={restaurant.coverImage}
             alt={isBn ? restaurant.bengaliName : restaurant.name}
+            loading={priority ? 'eager' : 'lazy'}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-charcoal-900/55 via-transparent to-transparent pointer-events-none" />
         </button>
 
-        {/* Single primary badge */}
         {restaurant.offerText ? (
-          <span className="absolute bottom-2.5 left-2.5 text-xs font-medium text-white bg-brand-600 px-2.5 py-1 rounded-lg pointer-events-none">
+          <span className="absolute bottom-2 left-2 caption-3 text-white bg-brand-600 px-2.5 py-1 rounded-lg pointer-events-none">
             {restaurant.offerText}
           </span>
-        ) : (restaurant.deliveryFee === 0 || restaurant.freeDelivery) ? (
-          <span className="absolute bottom-2.5 left-2.5 text-xs font-medium text-white bg-emerald-700 px-2.5 py-1 rounded-lg pointer-events-none">
+        ) : isFreeDelivery ? (
+          <span className="absolute bottom-2 left-2 caption-3 text-white bg-emerald-800 px-2.5 py-1 rounded-lg pointer-events-none">
             {t.freeDelivery}
           </span>
         ) : null}
 
         {!restaurant.isOpen && (
-          <span className="absolute top-2.5 left-2.5 text-xs font-medium text-white bg-charcoal-900/85 px-2.5 py-1 rounded-lg pointer-events-none">
+          <span className="absolute top-2 left-2 caption-3 text-white bg-charcoal-900 px-2.5 py-1 rounded-lg pointer-events-none">
             {t.closedNow}
           </span>
         )}
@@ -67,56 +70,55 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant, comp
           }}
           aria-label={isFav ? `Remove ${restaurant.name} from favorites` : `Save ${restaurant.name} to favorites`}
           aria-pressed={isFav}
-          className="absolute top-2.5 right-2.5 w-10 h-10 rounded-xl bg-surface-50/95 text-ink hover:text-brand-600 flex items-center justify-center border border-ink/10 transition-colors"
+          className="absolute top-2 right-2 w-10 h-10 rounded-lg bg-surface-50 text-ink hover:text-brand-600 active:scale-[0.98] flex items-center justify-center border border-ink/15 transition-colors duration-300 ease-craft"
         >
-          <Heart className={`w-4 h-4 stroke-[1.75] ${isFav ? 'fill-brand-600 text-brand-600' : ''}`} />
+          <Heart className={`w-4 h-4 stroke-[1.5] ${isFav ? 'fill-brand-600 text-brand-600' : ''}`} />
         </button>
       </div>
 
-      {/* Consistent reading order: Name -> Cuisine -> Delivery & Fee meta */}
+      {/* Glanceable card body: Name -> Cuisine -> Delivery Time & Fee bar */}
       <button
         type="button"
         onClick={() => openRestaurantDetail(restaurant.id)}
-        className="p-4 flex-1 flex flex-col justify-between text-left w-full"
+        className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3 text-left w-full"
       >
         <div className="w-full">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <h3
-                className={`font-display font-semibold text-base text-ink group-hover:text-brand-700 transition-colors leading-snug truncate ${
-                  isBn ? 'font-bengali-heading' : ''
-                }`}
+                className={`font-display title-3 font-semibold text-ink group-hover:text-brand-700 transition-colors duration-300 ease-craft truncate ${isBn ? 'font-bengali-heading' : ''
+                  }`}
               >
                 {isBn ? restaurant.bengaliName : restaurant.name}
               </h3>
-              <span className="text-xs text-ink-muted block truncate mt-0.5 font-bengali">
+              <span className={`caption-5 text-ink-muted block truncate mt-0.5 ${isBn ? '' : 'font-bengali'}`}>
                 {isBn ? restaurant.name : restaurant.bengaliName}
               </span>
             </div>
 
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-ink bg-surface-100 border border-ink/10 px-2 py-0.5 rounded-md tabular-nums shrink-0">
-              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500 stroke-[1.5]" />
+            <span className="inline-flex items-center gap-1 caption-4 text-ink bg-surface-100 border border-ink/10 px-2 py-0.5 rounded-md tabular-nums shrink-0">
+              <Star className="w-4 h-4 fill-amber-500 text-amber-500 stroke-[1.5]" />
               <span>{restaurant.rating}</span>
             </span>
           </div>
 
-          <p className="text-xs text-ink-muted mt-2 line-clamp-1">
+          <p className="caption-5 text-ink-muted mt-1.5 line-clamp-1">
             {restaurant.cuisine.slice(0, 3).join(' · ')}
           </p>
         </div>
 
-        <div className="w-full pt-3 mt-3 border-t border-ink/10 flex items-center justify-between gap-2 text-xs text-ink-light tabular-nums">
-          <span className="inline-flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-ink-muted stroke-[1.5]" />
+        {/* High-contrast delivery time + fee strip (no single-sided card border) */}
+        <div className="w-full px-3 py-2 rounded-lg bg-surface-100 flex items-center justify-between gap-2 tabular-nums">
+          <span className="inline-flex items-center gap-1.5 caption-3 text-ink">
+            <Clock className="w-4 h-4 text-ink-muted shrink-0 stroke-[1.5]" />
             <span>{restaurant.deliveryTime}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Bike className="w-3.5 h-3.5 text-ink-muted stroke-[1.5]" />
-            <span>
-              {restaurant.deliveryFee === 0 || restaurant.freeDelivery
-                ? t.freeDelivery
-                : formatBDT(restaurant.deliveryFee)}
-            </span>
+          <span
+            className={`inline-flex items-center gap-1.5 caption-3 shrink-0 ${isFreeDelivery ? 'text-emerald-800' : 'text-ink'
+              }`}
+          >
+            <Bike className="w-4 h-4 text-ink-muted shrink-0 stroke-[1.5]" />
+            <span>{isFreeDelivery ? t.freeDelivery : formatBDT(restaurant.deliveryFee)}</span>
           </span>
         </div>
       </button>

@@ -128,12 +128,62 @@ html[lang="bn"] label {
   background-color: #ffffff;
   border: 1px solid rgba(31, 27, 22, 0.09);
   box-shadow: 0 1px 2px rgba(31, 27, 22, 0.04);
-  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .khabar-card:hover {
   border-color: rgba(31, 27, 22, 0.18);
   box-shadow: 0 4px 12px rgba(31, 27, 22, 0.07);
+}
+
+/* Reusable semantic text styles aligned to the Tailwind type scale */
+.heading-1 {
+  @apply text-2xl sm:text-4xl lg:text-5xl font-semibold leading-tight;
+  text-wrap: balance;
+}
+.heading-3 {
+  @apply text-2xl sm:text-4xl font-semibold leading-8 sm:leading-10;
+  text-wrap: balance;
+}
+.heading-4 {
+  @apply text-xl sm:text-2xl font-semibold;
+  text-wrap: balance;
+}
+.heading-5 {
+  @apply text-lg sm:text-xl font-semibold;
+  text-wrap: balance;
+}
+.title-3 {
+  @apply text-base font-medium leading-6;
+}
+.title-4 {
+  @apply text-sm font-medium leading-5;
+}
+.body-3 {
+  @apply text-base font-normal leading-6;
+  text-wrap: pretty;
+}
+.body-5 {
+  @apply text-sm font-medium leading-5;
+}
+.body-6 {
+  @apply text-sm font-normal leading-5;
+  text-wrap: pretty;
+}
+.button-md {
+  @apply text-base font-semibold leading-6;
+}
+.button-sm {
+  @apply text-sm font-semibold leading-5;
+}
+.caption-3 {
+  @apply text-xs font-semibold leading-4;
+}
+.caption-4 {
+  @apply text-xs font-medium leading-4;
+}
+.caption-5 {
+  @apply text-xs font-normal leading-4;
 }
 
 .line-clamp-2 {
