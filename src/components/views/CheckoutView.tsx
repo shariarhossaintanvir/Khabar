@@ -150,7 +150,26 @@ export const CheckoutView: React.FC = () => {
         : 'Enter a valid 11-digit mobile wallet number';
     }
     setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    const firstInvalid = (['customerName', 'customerPhone', 'deliveryAddress', 'bkashNumber'] as const).find(
+      (k) => Boolean(nextErrors[k])
+    );
+    if (firstInvalid) {
+      const idMap: Record<keyof FieldErrors, string> = {
+        customerName: 'checkout-name',
+        customerPhone: 'checkout-phone',
+        deliveryAddress: 'checkout-address',
+        bkashNumber: 'checkout-bkash',
+      };
+      const el = document.getElementById(idMap[firstInvalid]);
+      if (el) {
+        el.focus({ preventScroll: false });
+        el.classList.remove('animate-khabar-nudge-x');
+        void el.offsetWidth;
+        el.classList.add('animate-khabar-nudge-x');
+      }
+      return false;
+    }
+    return true;
   };
 
   const handleSubmitOrder = (e: React.FormEvent) => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, Minus, Check, Flame, MessageSquare } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
 import { AddOnOption } from '../../data/khabarData';
@@ -14,6 +14,9 @@ export const FoodDetailModal: React.FC = () => {
   const [selectedSauces, setSelectedSauces] = useState<string[]>([]);
   const [selectedAddOns, setSelectedAddOns] = useState<AddOnOption[]>([]);
   const [instructions, setInstructions] = useState('');
+  const [isPressingAdd, setIsPressingAdd] = useState(false);
+  const [priceHighlightKey, setPriceHighlightKey] = useState(0);
+  const prevSinglePriceRef = useRef<number | null>(null);
 
   const dialogRef = useDialogA11y(!!inspectingFood, closeFoodModal);
   const isBn = language === 'bn';
@@ -27,6 +30,10 @@ export const FoodDetailModal: React.FC = () => {
       setSelectedSauces(inspectingFood.item.sauces?.slice(0, 1) || []);
       setSelectedAddOns([]);
       setInstructions('');
+      setIsPressingAdd(false);
+      setPriceHighlightKey(0);
+      const basePrice = inspectingFood.item.price + (defaultSize ? defaultSize.extraPrice : 0);
+      prevSinglePriceRef.current = basePrice;
     }
   }, [inspectingFood]);
 
@@ -51,6 +58,13 @@ export const FoodDetailModal: React.FC = () => {
   const addOnTotal = selectedAddOns.reduce((sum, a) => sum + a.price, 0);
   const singlePrice = item.price + sizeExtraPrice + addOnTotal;
   const totalPrice = singlePrice * quantity;
+
+  useEffect(() => {
+    if (prevSinglePriceRef.current !== null && prevSinglePriceRef.current !== singlePrice) {
+      setPriceHighlightKey((k) => k + 1);
+    }
+    prevSinglePriceRef.current = singlePrice;
+  }, [singlePrice]);
 
   const handleAdd = () => {
     addToCart(
@@ -80,7 +94,7 @@ export const FoodDetailModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-charcoal-900/55 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-charcoal-900/55 backdrop-blur-xs animate-khabar-backdrop-in"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) closeFoodModal();
       }}
@@ -91,7 +105,7 @@ export const FoodDetailModal: React.FC = () => {
         aria-modal="true"
         aria-labelledby="food-modal-title"
         tabIndex={-1}
-        className="relative w-full max-w-lg bg-surface-50 rounded-t-2xl sm:rounded-2xl shadow-modal overflow-hidden flex flex-col max-h-[92vh] border border-ink/10"
+        className="relative w-full max-w-lg bg-surface-50 rounded-t-2xl sm:rounded-2xl shadow-modal overflow-hidden flex flex-col max-h-[92vh] border border-ink/10 animate-khabar-sheet-up sm:animate-khabar-dialog-in"
       >
         {/* Close Button */}
         <button
@@ -140,7 +154,11 @@ export const FoodDetailModal: React.FC = () => {
               </p>
             </div>
             <div className="text-right shrink-0 tabular-nums">
-              <span className="font-display font-semibold text-base sm:text-lg text-ink block">
+              <span
+                key={priceHighlightKey}
+                className={`font-display font-semibold text-base sm:text-lg text-ink block px-1.5 py-0.5 rounded-md ${priceHighlightKey > 0 ? 'animate-khabar-price-highlight' : ''
+                  }`}
+              >
                 {formatBDT(singlePrice)}
               </span>
               {item.originalPrice && sizeExtraPrice === 0 && addOnTotal === 0 && (
@@ -334,7 +352,7 @@ export const FoodDetailModal: React.FC = () => {
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
               disabled={quantity <= 1}
               aria-label={isBn ? 'পরিমাণ কমান' : 'Decrease quantity'}
-              className="w-11 h-11 rounded-lg bg-surface-50 text-ink disabled:opacity-40 flex items-center justify-center transition-colors"
+              className="w-11 h-11 rounded-lg bg-surface-50 text-ink disabled:opacity-40 flex items-center justify-center active:scale-95 transition-transform duration-100"
             >
               <Minus className="w-4 h-4 stroke-[1.75]" />
             </button>
@@ -345,7 +363,7 @@ export const FoodDetailModal: React.FC = () => {
               type="button"
               onClick={() => setQuantity((q) => Math.min(50, q + 1))}
               aria-label={isBn ? 'পরিমাণ বাড়ান' : 'Increase quantity'}
-              className="w-11 h-11 rounded-lg bg-surface-50 text-ink flex items-center justify-center transition-colors"
+              className="w-11 h-11 rounded-lg bg-surface-50 text-ink flex items-center justify-center active:scale-95 transition-transform duration-100"
             >
               <Plus className="w-4 h-4 stroke-[1.75]" />
             </button>
@@ -354,10 +372,17 @@ export const FoodDetailModal: React.FC = () => {
           <button
             type="button"
             onClick={handleAdd}
+            onPointerDown={() => setIsPressingAdd(true)}
+            onPointerUp={() => setIsPressingAdd(false)}
+            onPointerCancel={() => setIsPressingAdd(false)}
+            onPointerLeave={() => setIsPressingAdd(false)}
             className="flex-1 min-h-[46px] px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm flex items-center justify-between transition-colors"
           >
             <span>{t.addToCartBtn}</span>
-            <span className="tabular-nums font-semibold bg-white/15 px-2.5 py-0.5 rounded-md text-xs sm:text-sm">
+            <span
+              className={`tabular-nums font-semibold bg-white/15 px-2.5 py-0.5 rounded-md text-xs sm:text-sm transition-transform duration-100 ${isPressingAdd ? 'scale-x-105 scale-y-95' : ''
+                }`}
+            >
               {formatBDT(totalPrice)}
             </span>
           </button>

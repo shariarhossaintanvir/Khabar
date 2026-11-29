@@ -77,9 +77,25 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({
           }}
           aria-label={isFav ? `Remove ${restaurant.name} from favorites` : `Save ${restaurant.name} to favorites`}
           aria-pressed={isFav}
-          className="absolute top-2 right-2 w-10 h-10 rounded-lg bg-surface-50 text-ink hover:text-brand-600 active:scale-[0.98] flex items-center justify-center border border-ink/15 transition-colors duration-300 ease-craft"
+          className="absolute top-2 right-2 w-10 h-10 rounded-lg bg-surface-50 text-ink hover:text-brand-600 active:scale-[0.95] flex items-center justify-center border border-ink/15 transition-transform duration-100"
         >
-          <Heart className={`w-4 h-4 stroke-[1.5] ${isFav ? 'fill-brand-600 text-brand-600' : ''}`} />
+          {isFav && (
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full p-1.5 pointer-events-none"
+            >
+              <path
+                d="M6 12C6 7.5 10.5 5 16 6.5"
+                stroke="#d6381c"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                className="animate-khabar-heart-arc"
+              />
+            </svg>
+          )}
+          <Heart className={`w-4 h-4 stroke-[1.5] transition-colors duration-150 ${isFav ? 'fill-brand-600 text-brand-600' : ''}`} />
         </button>
       </div>
 

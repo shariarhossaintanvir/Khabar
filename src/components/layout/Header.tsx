@@ -26,6 +26,7 @@ export const Header: React.FC = () => {
     searchQuery,
     setSearchQuery,
     cartCount,
+    bagPulseKey,
     total,
     setIsCartOpen,
     favoriteRestaurantIds,
@@ -344,7 +345,11 @@ export const Header: React.FC = () => {
             {cartCount > 0 ? (
               <>
                 <span className="tabular-nums hidden sm:inline">{formatBDT(total)}</span>
-                <span className="min-w-[20px] h-5 px-1.5 rounded-md bg-white/20 text-white font-medium text-xs tabular-nums flex items-center justify-center">
+                <span
+                  key={bagPulseKey}
+                  className={`min-w-[20px] h-5 px-1.5 rounded-md bg-white/20 text-white font-medium text-xs tabular-nums flex items-center justify-center ${bagPulseKey > 0 ? 'animate-khabar-badge-overshoot' : ''
+                    }`}
+                >
                   {cartCount}
                 </span>
               </>

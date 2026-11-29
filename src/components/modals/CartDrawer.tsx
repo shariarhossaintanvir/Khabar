@@ -100,7 +100,7 @@ export const CartDrawer: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-charcoal-900/55 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-charcoal-900/55 backdrop-blur-xs animate-khabar-backdrop-in"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) setIsCartOpen(false);
       }}
@@ -111,7 +111,7 @@ export const CartDrawer: React.FC = () => {
         aria-modal="true"
         aria-labelledby="cart-drawer-title"
         tabIndex={-1}
-        className="w-full max-w-md h-full bg-surface-50 shadow-modal flex flex-col justify-between border-l border-ink/10"
+        className="w-full max-w-md h-full bg-surface-50 shadow-modal flex flex-col justify-between border-l border-ink/10 animate-khabar-drawer-in"
       >
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-ink/10 flex items-center justify-between bg-surface-warm">

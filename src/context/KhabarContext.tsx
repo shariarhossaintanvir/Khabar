@@ -248,6 +248,7 @@ interface KhabarContextType {
   updateCartQuantity: (cartItemId: string, newQty: number) => void;
   clearCart: () => void;
   cartCount: number;
+  bagPulseKey: number;
   subtotal: number;
   discount: number;
   deliveryFee: number;
@@ -964,6 +965,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const [pendingDealCode, setPendingDealCode] = useState<string | null>(null);
+  const [bagPulseKey, setBagPulseKey] = useState(0);
 
   const openRestaurantDetail = (restaurantId: string) => {
     const found = restaurants.find((r) => r.id === restaurantId);
@@ -1082,6 +1084,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const nextCart = replaceExisting ? [newItem] : [...cart, newItem];
     setCart(nextCart);
+    setBagPulseKey((k) => k + 1);
     const activeCouponForCheck = replaceExisting ? null : appliedCoupon;
     if (replaceExisting) {
       setAppliedCoupon(null);
@@ -2277,6 +2280,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateCartQuantity,
         clearCart,
         cartCount,
+        bagPulseKey,
         subtotal,
         discount,
         deliveryFee,

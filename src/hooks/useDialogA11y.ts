@@ -17,6 +17,8 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(isOpen: bo
     if (!isOpen) return;
 
     previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
     const focusTimer = window.setTimeout(() => {
       if (!containerRef.current) return;
@@ -66,6 +68,7 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(isOpen: bo
 
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      document.body.style.overflow = prevOverflow;
       window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', handleKeyDown);
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
