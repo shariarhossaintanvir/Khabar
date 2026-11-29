@@ -790,63 +790,14 @@ export interface DealItem {
   ctaText: string;
 }
 
-export const BEST_DEALS: DealItem[] = [
-  {
-    id: 'deal-1',
-    badge: '20% OFF',
-    title: '20% OFF on Gourmet Burgers',
-    restaurantId: 'takeout',
-    restaurantName: 'Takeout',
-    minOrder: 300,
-    validity: 'Valid Today',
-    code: 'TAKEOUT20',
-    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&auto=format&fit=crop&q=80',
-    ctaText: 'Claim Deal',
-  },
-  {
-    id: 'deal-2',
-    badge: 'FREE DELIVERY',
-    title: 'Free Delivery on Kacchi Feasts',
-    restaurantId: 'kacchi-bhai',
-    restaurantName: 'Kacchi Bhai',
-    minOrder: 400,
-    validity: 'Weekend Special',
-    code: 'FREESHIP',
-    image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=500&auto=format&fit=crop&q=80',
-    ctaText: 'Order Free Ship',
-  },
-  {
-    id: 'deal-3',
-    badge: 'BUY 1 GET 1',
-    title: 'Buy 1 Get 1 Naga Burgers',
-    restaurantId: 'chillox',
-    restaurantName: 'Chillox',
-    minOrder: 350,
-    validity: 'Limited Quantity',
-    code: 'CHILLOXBOGO',
-    image: 'https://images.unsplash.com/photo-1625813506062-0aeb1d7a094b?w=500&auto=format&fit=crop&q=80',
-    ctaText: 'Claim BOGO',
-  },
-  {
-    id: 'deal-4',
-    badge: '৳100 OFF',
-    title: 'Flat ৳100 OFF Shahi Feasts',
-    restaurantId: 'sultans-dine',
-    restaurantName: "Sultan's Dine",
-    minOrder: 600,
-    validity: 'Valid this Week',
-    code: 'SULTAN100',
-    image: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=500&auto=format&fit=crop&q=80',
-    ctaText: 'Claim ৳100',
-  },
-];
-
 export interface PromoCoupon {
   code: string;
   discountType: 'PERCENT' | 'FLAT' | 'FREE_DELIVERY';
   discountValue: number;
   minOrder: number;
   maxDiscount?: number;
+  restaurantId?: string;
+  restaurantName?: string;
   description: string;
   badge: string;
   validUntil: string;
@@ -854,6 +805,44 @@ export interface PromoCoupon {
 }
 
 export const PROMO_COUPONS: PromoCoupon[] = [
+  {
+    code: 'TAKEOUT20',
+    discountType: 'PERCENT',
+    discountValue: 20,
+    minOrder: 300,
+    maxDiscount: 150,
+    restaurantId: 'takeout',
+    restaurantName: 'Takeout',
+    description: '20% OFF on Gourmet Burgers at Takeout (up to ৳150, min. order ৳300)',
+    badge: '20% OFF',
+    validUntil: 'Valid Today',
+    status: 'AVAILABLE',
+  },
+  {
+    code: 'CHILLOXBOGO',
+    discountType: 'PERCENT',
+    discountValue: 50,
+    minOrder: 350,
+    maxDiscount: 350,
+    restaurantId: 'chillox',
+    restaurantName: 'Chillox',
+    description: 'Buy 1 Get 1 Value (50% OFF up to ৳350) on Chillox orders above ৳350',
+    badge: '50% OFF (BOGO)',
+    validUntil: 'Limited Quantity',
+    status: 'AVAILABLE',
+  },
+  {
+    code: 'SULTAN100',
+    discountType: 'FLAT',
+    discountValue: 100,
+    minOrder: 600,
+    restaurantId: 'sultans-dine',
+    restaurantName: "Sultan's Dine",
+    description: "Flat ৳100 OFF Shahi Feasts at Sultan's Dine above ৳600",
+    badge: '৳100 OFF',
+    validUntil: 'Valid this Week',
+    status: 'AVAILABLE',
+  },
   {
     code: 'KHABAR50',
     discountType: 'FLAT',
@@ -882,7 +871,7 @@ export const PROMO_COUPONS: PromoCoupon[] = [
     minOrder: 400,
     description: '100% Free doorstep delivery on orders above ৳400',
     badge: 'FREE DELIVERY',
-    validUntil: 'Today Only',
+    validUntil: 'Weekend Special',
     status: 'AVAILABLE',
   },
   {
@@ -916,6 +905,66 @@ export const PROMO_COUPONS: PromoCoupon[] = [
     validUntil: 'Expired 01 Sep 2026',
     status: 'EXPIRED',
   },
+];
+
+function buildDealFromCoupon(
+  id: string,
+  code: string,
+  opts: {
+    title: string;
+    restaurantId: string;
+    restaurantName: string;
+    image: string;
+    ctaText: string;
+  }
+): DealItem {
+  const coupon = PROMO_COUPONS.find((c) => c.code === code);
+  if (!coupon) {
+    throw new Error(`Deal ${id} references unknown coupon ${code}`);
+  }
+  return {
+    id,
+    code: coupon.code,
+    badge: coupon.badge,
+    minOrder: coupon.minOrder,
+    validity: coupon.validUntil,
+    title: opts.title,
+    restaurantId: coupon.restaurantId || opts.restaurantId,
+    restaurantName: coupon.restaurantName || opts.restaurantName,
+    image: opts.image,
+    ctaText: opts.ctaText,
+  };
+}
+
+export const BEST_DEALS: DealItem[] = [
+  buildDealFromCoupon('deal-1', 'TAKEOUT20', {
+    title: '20% OFF on Gourmet Burgers',
+    restaurantId: 'takeout',
+    restaurantName: 'Takeout',
+    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&auto=format&fit=crop&q=80',
+    ctaText: 'Claim Deal',
+  }),
+  buildDealFromCoupon('deal-2', 'FREESHIP', {
+    title: 'Free Delivery on Kacchi Feasts',
+    restaurantId: 'kacchi-bhai',
+    restaurantName: 'Kacchi Bhai',
+    image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=500&auto=format&fit=crop&q=80',
+    ctaText: 'Order Free Ship',
+  }),
+  buildDealFromCoupon('deal-3', 'CHILLOXBOGO', {
+    title: 'Buy 1 Get 1 Value (50% OFF) Naga Burgers',
+    restaurantId: 'chillox',
+    restaurantName: 'Chillox',
+    image: 'https://images.unsplash.com/photo-1625813506062-0aeb1d7a094b?w=500&auto=format&fit=crop&q=80',
+    ctaText: 'Claim BOGO',
+  }),
+  buildDealFromCoupon('deal-4', 'SULTAN100', {
+    title: 'Flat ৳100 OFF Shahi Feasts',
+    restaurantId: 'sultans-dine',
+    restaurantName: "Sultan's Dine",
+    image: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=500&auto=format&fit=crop&q=80',
+    ctaText: 'Claim ৳100',
+  }),
 ];
 
 export interface PromoBanner {

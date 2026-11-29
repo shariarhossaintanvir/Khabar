@@ -3,6 +3,7 @@ import { Heart, Clock, Bike, Star } from 'lucide-react';
 import { Restaurant } from '../../data/khabarData';
 import { useKhabar } from '../../context/KhabarContext';
 import { FoodImage } from './FoodImage';
+import { FREE_DELIVERY_THRESHOLD, resolveDeliveryPricing } from '../../security/orderEngine';
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
@@ -19,6 +20,7 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({
     openRestaurantDetail,
     toggleFavoriteRestaurant,
     isRestaurantFavorited,
+    selectedLocation,
     formatBDT,
     language,
     t,
@@ -26,7 +28,12 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({
 
   const isFav = isRestaurantFavorited(restaurant.id);
   const isBn = language === 'bn';
-  const isFreeDelivery = restaurant.deliveryFee === 0 || restaurant.freeDelivery;
+  const deliveryPricing = resolveDeliveryPricing({
+    restaurant,
+    subtotal: 0,
+    locationDeliveryFee: selectedLocation.deliveryFee,
+  });
+  const isFreeDelivery = deliveryPricing.isFreeDelivery;
 
   return (
     <article className="khabar-card rounded-2xl overflow-hidden flex flex-col justify-between group">
@@ -114,11 +121,15 @@ export const RestaurantCard: React.FC<RestaurantCardProps> = ({
             <span>{restaurant.deliveryTime}</span>
           </span>
           <span
-            className={`inline-flex items-center gap-1.5 caption-3 shrink-0 ${isFreeDelivery ? 'text-emerald-800' : 'text-ink'
+            className={`inline-flex items-center gap-1.5 caption-3 shrink-0 whitespace-nowrap ${isFreeDelivery ? 'text-emerald-800' : 'text-ink'
               }`}
           >
             <Bike className="w-4 h-4 text-ink-muted shrink-0 stroke-[1.5]" />
-            <span>{isFreeDelivery ? t.freeDelivery : formatBDT(restaurant.deliveryFee)}</span>
+            <span>
+              {isFreeDelivery
+                ? t.freeDelivery
+                : `${formatBDT(deliveryPricing.deliveryFee)} · ${isBn ? `${formatBDT(FREE_DELIVERY_THRESHOLD)}+ ফ্রি` : `Free ${formatBDT(FREE_DELIVERY_THRESHOLD)}+`}`}
+            </span>
           </span>
         </div>
       </button>

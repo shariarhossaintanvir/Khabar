@@ -37,6 +37,7 @@ export const CheckoutView: React.FC = () => {
     placeOrder,
     navigateTo,
     selectedLocation,
+    changeLocation,
     formatBDT,
     savedAddresses,
     user,
@@ -50,6 +51,23 @@ export const CheckoutView: React.FC = () => {
   const [customerName, setCustomerName] = useState(user.name || 'Tanvir Ahmed');
   const [customerPhone, setCustomerPhone] = useState(user.phone || '+880 1712-345678');
   const [deliveryArea, setDeliveryArea] = useState(`${selectedLocation.name}, ${selectedLocation.city}`);
+
+  useEffect(() => {
+    setDeliveryArea(`${selectedLocation.name}, ${selectedLocation.city}`);
+  }, [selectedLocation]);
+
+  const syncSelectedLocationFromArea = (areaValue: string) => {
+    const matched = BANGLADESH_LOCATIONS.find(
+      (loc) =>
+        `${loc.name}, ${loc.city}` === areaValue ||
+        loc.name === areaValue ||
+        areaValue.toLowerCase().includes(loc.name.toLowerCase()) ||
+        areaValue.toLowerCase().includes(loc.id.toLowerCase())
+    );
+    if (matched && matched.id !== selectedLocation.id) {
+      changeLocation(matched, { silent: true });
+    }
+  };
   const [deliveryAddress, setDeliveryAddress] = useState(
     savedAddresses[0]?.address || 'House 42, Flat 5B, Road 11'
   );
@@ -105,7 +123,9 @@ export const CheckoutView: React.FC = () => {
     setCustomerName(addr.name);
     setCustomerPhone(addr.phone);
     setDeliveryAddress(addr.address);
-    setDeliveryArea(`${addr.area}, ${addr.city}`);
+    const nextArea = `${addr.area}, ${addr.city}`;
+    setDeliveryArea(nextArea);
+    syncSelectedLocationFromArea(nextArea);
     if (addr.instructions) setDeliveryInstructions(addr.instructions);
     setErrors({});
   };
@@ -297,7 +317,11 @@ export const CheckoutView: React.FC = () => {
                   <select
                     id="checkout-area"
                     value={deliveryArea}
-                    onChange={(e) => setDeliveryArea(e.target.value)}
+                    onChange={(e) => {
+                      const nextArea = e.target.value;
+                      setDeliveryArea(nextArea);
+                      syncSelectedLocationFromArea(nextArea);
+                    }}
                     className="w-full px-3 h-11 rounded-xl border border-ink/15 text-sm text-ink bg-surface-warm focus:bg-surface-50 focus:outline-none focus:border-brand-600"
                   >
                     {BANGLADESH_LOCATIONS.map((loc) => (
@@ -551,7 +575,9 @@ export const CheckoutView: React.FC = () => {
                 )}
 
                 <div className="flex justify-between">
-                  <span>{t.deliveryFee}</span>
+                  <span>
+                    {t.deliveryFee} ({isBn ? selectedLocation.bengaliName : selectedLocation.name})
+                  </span>
                   <span className="font-medium text-ink">
                     {deliveryFee === 0 ? t.freeDelivery : formatBDT(deliveryFee)}
                   </span>

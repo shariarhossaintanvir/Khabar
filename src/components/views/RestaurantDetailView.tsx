@@ -16,6 +16,7 @@ import {
 import { useKhabar } from '../../context/KhabarContext';
 import { MenuItem, RESTAURANTS } from '../../data/khabarData';
 import { FoodImage } from '../common/FoodImage';
+import { FREE_DELIVERY_THRESHOLD, resolveDeliveryPricing } from '../../security/orderEngine';
 
 export const RestaurantDetailView: React.FC = () => {
   const {
@@ -27,6 +28,7 @@ export const RestaurantDetailView: React.FC = () => {
     showToast,
     navigateTo,
     restaurants,
+    selectedLocation,
     language,
     t,
   } = useKhabar();
@@ -161,12 +163,34 @@ export const RestaurantDetailView: React.FC = () => {
 
               <div className="px-2.5 border-r border-ink/10">
                 <span className="text-xs text-ink-muted block">{t.deliveryFee}</span>
-                <span className="font-medium text-xs sm:text-sm text-ink inline-flex items-center gap-1 mt-0.5">
-                  <Bike className="w-3.5 h-3.5 text-ink-muted stroke-[1.5]" />
-                  {restaurant.deliveryFee === 0 || restaurant.freeDelivery
-                    ? t.freeDelivery
-                    : formatBDT(restaurant.deliveryFee)}
-                </span>
+                {(() => {
+                  const pricing = resolveDeliveryPricing({
+                    restaurant,
+                    subtotal: 0,
+                    locationDeliveryFee: selectedLocation.deliveryFee,
+                  });
+                  return (
+                    <>
+                      <span className={`font-medium text-xs sm:text-sm inline-flex items-center gap-1 mt-0.5 ${pricing.isFreeDelivery ? 'text-emerald-800' : 'text-ink'}`}>
+                        <Bike className="w-3.5 h-3.5 text-ink-muted stroke-[1.5]" />
+                        {pricing.isFreeDelivery ? t.freeDelivery : formatBDT(pricing.deliveryFee)}
+                      </span>
+                      <span className="block text-[11px] text-ink-muted mt-0.5">
+                        {pricing.isFreeDelivery
+                          ? restaurant.minimumOrder > 0
+                            ? isBn
+                              ? `ন্যূনতম ${formatBDT(restaurant.minimumOrder)}`
+                              : `Min. ${formatBDT(restaurant.minimumOrder)}`
+                            : isBn
+                              ? 'সব অর্ডারে ফ্রি'
+                              : 'Free on all orders'
+                          : isBn
+                            ? `${formatBDT(FREE_DELIVERY_THRESHOLD)}+ এ ফ্রি`
+                            : `Free on ${formatBDT(FREE_DELIVERY_THRESHOLD)}+`}
+                      </span>
+                    </>
+                  );
+                })()}
               </div>
 
               <button

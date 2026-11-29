@@ -8,6 +8,60 @@ import { couponEngine } from './couponEngine';
 import { auditLogger } from './auditLogger';
 import { generateSecureNumericOTP, timingSafeEqual } from './crypto';
 import type { CartItem, OrderRecord } from '../context/KhabarContext';
+
+export const FREE_DELIVERY_THRESHOLD = 600;
+
+export interface DeliveryPricingParams {
+  restaurant?: Pick<Restaurant, 'deliveryFee' | 'freeDelivery'> | null;
+  subtotal: number;
+  locationDeliveryFee: number;
+  isCouponFreeDelivery?: boolean;
+}
+
+export interface DeliveryPricingResult {
+  baseDeliveryFee: number;
+  deliveryFee: number;
+  isFreeDelivery: boolean;
+  freeReason: 'RESTAURANT_OFFER' | 'THRESHOLD' | 'COUPON' | 'NONE';
+  freeDeliveryThreshold: number;
+  amountNeededForFreeDelivery: number;
+}
+
+/**
+ * Single source of truth for delivery fee, restaurant free-delivery offers,
+ * area delivery fees, and the ৳600 free-delivery threshold.
+ */
+export function resolveDeliveryPricing({
+  restaurant,
+  subtotal,
+  locationDeliveryFee,
+  isCouponFreeDelivery = false,
+}: DeliveryPricingParams): DeliveryPricingResult {
+  const hasFreeRestaurantOffer = Boolean(
+    restaurant && (restaurant.freeDelivery || restaurant.deliveryFee === 0)
+  );
+  const baseDeliveryFee = hasFreeRestaurantOffer ? 0 : Math.max(0, locationDeliveryFee);
+  const meetsThreshold = subtotal >= FREE_DELIVERY_THRESHOLD;
+  const isFreeDelivery = hasFreeRestaurantOffer || meetsThreshold || isCouponFreeDelivery;
+  const freeReason: DeliveryPricingResult['freeReason'] = hasFreeRestaurantOffer
+    ? 'RESTAURANT_OFFER'
+    : isCouponFreeDelivery
+      ? 'COUPON'
+      : meetsThreshold
+        ? 'THRESHOLD'
+        : 'NONE';
+
+  return {
+    baseDeliveryFee,
+    deliveryFee: isFreeDelivery ? 0 : baseDeliveryFee,
+    isFreeDelivery,
+    freeReason,
+    freeDeliveryThreshold: FREE_DELIVERY_THRESHOLD,
+    amountNeededForFreeDelivery: isFreeDelivery
+      ? 0
+      : Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal),
+  };
+}
 import type { AuthenticatedUser } from './rbac';
 
 export type OrderStatus = 'PLACED' | 'CONFIRMED' | 'PREPARING' | 'PICKED_UP' | 'ON_THE_WAY' | 'DELIVERED' | 'CANCELLED';
@@ -118,7 +172,12 @@ class OrderEngineService {
     let validCouponCode: string | undefined = undefined;
 
     if (couponCode) {
-      const couponResult = couponEngine.validateCoupon(couponCode, authoritativeSubtotal, customerPhone);
+      const couponResult = couponEngine.validateCoupon(
+        couponCode,
+        authoritativeSubtotal,
+        customerPhone,
+        clientCartItems[0]?.restaurantId
+      );
       if (couponResult.isValid && couponResult.coupon) {
         discount = couponResult.calculatedDiscount;
         isCouponFreeDelivery = couponResult.isFreeDelivery;
@@ -126,9 +185,17 @@ class OrderEngineService {
       }
     }
 
-    // Delivery Fee calculation (Free delivery threshold at ৳600 or via coupon)
-    const isFreeDelivery = authoritativeSubtotal >= 600 || isCouponFreeDelivery;
-    const deliveryFee = isFreeDelivery ? 0 : baseDeliveryFee;
+    const primaryRestaurant =
+      catalog.find((r) => r.id === clientCartItems[0]?.restaurantId) || null;
+
+    // Delivery Fee calculation (unified restaurant offer, area fee, coupon, and ৳600 threshold)
+    const deliveryPricing = resolveDeliveryPricing({
+      restaurant: primaryRestaurant,
+      subtotal: authoritativeSubtotal,
+      locationDeliveryFee: baseDeliveryFee,
+      isCouponFreeDelivery,
+    });
+    const deliveryFee = deliveryPricing.deliveryFee;
 
     // Bangladesh Restaurant VAT: 5% on discounted food subtotal
     const taxableSubtotal = Math.max(0, authoritativeSubtotal - discount);

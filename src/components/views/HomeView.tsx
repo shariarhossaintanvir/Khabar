@@ -27,6 +27,7 @@ export const HomeView: React.FC = () => {
     setSearchQuery,
     navigateTo,
     openRestaurantDetail,
+    claimDeal,
     formatBDT,
     openFoodModal,
     t,
@@ -382,7 +383,7 @@ export const HomeView: React.FC = () => {
                 </span>
                 <button
                   type="button"
-                  onClick={() => openRestaurantDetail(deal.restaurantId)}
+                  onClick={() => claimDeal(deal)}
                   className="px-3 h-9 rounded-lg bg-charcoal-900 hover:bg-charcoal-800 active:scale-[0.98] text-white caption-3 transition-colors duration-300 ease-craft"
                 >
                   {isBn ? 'দেখুন' : deal.ctaText}
@@ -413,8 +414,8 @@ export const HomeView: React.FC = () => {
                 key={budget}
                 onClick={() => setBudgetTab(budget)}
                 className={`px-3 h-9 rounded-lg caption-4 tabular-nums transition-colors duration-300 ease-craft ${budgetTab === budget
-                    ? 'bg-surface-50 text-ink border border-ink/10 shadow-card'
-                    : 'text-ink-muted hover:text-ink'
+                  ? 'bg-surface-50 text-ink border border-ink/10 shadow-card'
+                  : 'text-ink-muted hover:text-ink'
                   }`}
               >
                 {budget === 150 ? t.under150 : budget === 250 ? t.under250 : t.under350}

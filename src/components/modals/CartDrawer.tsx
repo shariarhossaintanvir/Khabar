@@ -13,6 +13,7 @@ import {
 import { useKhabar } from '../../context/KhabarContext';
 import { FoodImage } from '../common/FoodImage';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { resolveDeliveryPricing } from '../../security/orderEngine';
 
 export const CartDrawer: React.FC = () => {
   const {
@@ -68,9 +69,17 @@ export const CartDrawer: React.FC = () => {
   const targetRestaurant =
     restaurants.find((r) => r.id === cart[0]?.restaurantId) || restaurants[0];
 
-  const freeDeliveryThreshold = 600;
-  const amountNeededForFreeShip = Math.max(0, freeDeliveryThreshold - subtotal);
-  const freeShipPercent = Math.min(100, (subtotal / freeDeliveryThreshold) * 100);
+  const deliveryPricing = resolveDeliveryPricing({
+    restaurant: targetRestaurant,
+    subtotal,
+    locationDeliveryFee: selectedLocation.deliveryFee,
+    isCouponFreeDelivery: appliedCoupon?.discountType === 'FREE_DELIVERY',
+  });
+  const freeDeliveryThreshold = deliveryPricing.freeDeliveryThreshold;
+  const amountNeededForFreeShip = deliveryPricing.amountNeededForFreeDelivery;
+  const freeShipPercent = deliveryPricing.isFreeDelivery
+    ? 100
+    : Math.min(100, (subtotal / freeDeliveryThreshold) * 100);
 
   // Real items from the active restaurant menu not yet in the bag
   const cartMenuIds = new Set(cart.map((c) => c.menuItem.id));
@@ -156,7 +165,19 @@ export const CartDrawer: React.FC = () => {
               ) : (
                 <span className="text-emerald-800 font-medium inline-flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 stroke-[1.75]" />
-                  <span>{isBn ? 'ফ্রি ডেলিভারি চালু হয়েছে' : 'Free delivery unlocked'}</span>
+                  <span>
+                    {deliveryPricing.freeReason === 'RESTAURANT_OFFER'
+                      ? isBn
+                        ? `${targetRestaurant?.bengaliName || restaurantName}-এর ফ্রি ডেলিভারি অফার`
+                        : `Free delivery with ${restaurantName}`
+                      : deliveryPricing.freeReason === 'COUPON'
+                        ? isBn
+                          ? 'প্রোমো কোডে ফ্রি ডেলিভারি চালু হয়েছে'
+                          : 'Free delivery unlocked with promo'
+                        : isBn
+                          ? 'ফ্রি ডেলিভারি চালু হয়েছে'
+                          : 'Free delivery unlocked'}
+                  </span>
                 </span>
               )}
               <span className="font-medium text-ink-muted">{Math.round(freeShipPercent)}%</span>

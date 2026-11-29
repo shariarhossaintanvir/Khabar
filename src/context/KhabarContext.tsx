@@ -29,7 +29,7 @@ import { TRANSLATIONS, type Language, type TranslationStrings } from '../data/tr
 
 // Security Engine Imports
 import { authService } from '../security/auth';
-import { orderEngine, type OrderStatus } from '../security/orderEngine';
+import { orderEngine, resolveDeliveryPricing, type OrderStatus } from '../security/orderEngine';
 import { couponEngine } from '../security/couponEngine';
 import { paymentSecurity } from '../security/paymentSecurity';
 import { auditLogger, type AuditLogEntry } from '../security/auditLogger';
@@ -199,7 +199,7 @@ interface KhabarContextType {
 
   // Location
   selectedLocation: LocationItem;
-  changeLocation: (loc: LocationItem) => void;
+  changeLocation: (loc: LocationItem, options?: { silent?: boolean }) => void;
   isLocationModalOpen: boolean;
   setIsLocationModalOpen: (open: boolean) => void;
 
@@ -255,6 +255,7 @@ interface KhabarContextType {
   total: number;
   appliedCoupon: PromoCoupon | null;
   applyCoupon: (code: string) => { success: boolean; message: string };
+  claimDeal: (deal: DealItem) => void;
   removeCoupon: () => void;
 
   // Orders & Live Tracking
@@ -954,11 +955,15 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const changeLocation = (loc: LocationItem) => {
+  const changeLocation = (loc: LocationItem, options?: { silent?: boolean }) => {
     setSelectedLocation(loc);
     setIsLocationModalOpen(false);
-    showToast(`Delivering to ${loc.name}, ${loc.city}`);
+    if (!options?.silent) {
+      showToast(`Delivering to ${loc.name}, ${loc.city}`);
+    }
   };
+
+  const [pendingDealCode, setPendingDealCode] = useState<string | null>(null);
 
   const openRestaurantDetail = (restaurantId: string) => {
     const found = restaurants.find((r) => r.id === restaurantId);
@@ -1013,9 +1018,12 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ? 0
       : authoritativeComputation.success && authoritativeComputation.totals
         ? authoritativeComputation.totals.deliveryFee
-        : subtotal >= 600
-          ? 0
-          : selectedLocation.deliveryFee;
+        : resolveDeliveryPricing({
+          restaurant: restaurants.find((r) => r.id === cart[0]?.restaurantId) || null,
+          subtotal,
+          locationDeliveryFee: selectedLocation.deliveryFee,
+          isCouponFreeDelivery: appliedCoupon?.discountType === 'FREE_DELIVERY',
+        }).deliveryFee;
 
   const vat =
     cart.length === 0
@@ -1072,10 +1080,30 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       itemTotal,
     };
 
-    setCart((prev) => (replaceExisting ? [newItem] : [...prev, newItem]));
+    const nextCart = replaceExisting ? [newItem] : [...cart, newItem];
+    setCart(nextCart);
+    const activeCouponForCheck = replaceExisting ? null : appliedCoupon;
     if (replaceExisting) {
       setAppliedCoupon(null);
     }
+
+    if (pendingDealCode && !activeCouponForCheck) {
+      const nextSubtotal = nextCart.reduce((sum, ci) => sum + ci.itemTotal, 0);
+      const dealResult = couponEngine.validateCoupon(
+        pendingDealCode,
+        nextSubtotal,
+        user.phone,
+        restaurant.id
+      );
+      if (dealResult.isValid && dealResult.coupon) {
+        setAppliedCoupon(dealResult.coupon);
+        setPendingDealCode(null);
+        showToast(`${item.name} added · ${dealResult.coupon.code} applied!`);
+        closeFoodModal();
+        return;
+      }
+    }
+
     showToast(`${item.name} added to bag`);
     closeFoodModal();
   };
@@ -1161,14 +1189,38 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return { success: false, message: `Too many coupon attempts. Please wait ${rateCheck.retryAfterSeconds}s.` };
     }
 
-    const result = couponEngine.validateCoupon(code, subtotal, user.phone);
+    const result = couponEngine.validateCoupon(
+      code,
+      subtotal,
+      user.phone,
+      cart[0]?.restaurantId
+    );
     if (!result.isValid || !result.coupon) {
       return { success: false, message: result.error || 'Invalid or ineligible coupon code.' };
     }
 
     setAppliedCoupon(result.coupon);
+    setPendingDealCode(null);
     showToast(`Coupon ${result.coupon.code} applied! Saved discount.`, 'success');
     return { success: true, message: `Coupon applied: ${result.coupon.badge}` };
+  };
+
+  const claimDeal = (deal: DealItem) => {
+    const activeRestaurantId = cart[0]?.restaurantId;
+    if (cart.length > 0 && activeRestaurantId === deal.restaurantId && subtotal >= deal.minOrder) {
+      const res = applyCoupon(deal.code);
+      if (res.success) {
+        setIsCartOpen(true);
+        return;
+      }
+    }
+    setPendingDealCode(deal.code);
+    openRestaurantDetail(deal.restaurantId);
+    showToast(
+      language === 'bn'
+        ? `${deal.code} ডিল নেওয়া হয়েছে — ${deal.restaurantName} থেকে ন্যূনতম ${formatBDT(deal.minOrder)} যোগ করলে প্রযোজ্য হবে।`
+        : `Deal ${deal.code} ready — add ${formatBDT(deal.minOrder)}+ from ${deal.restaurantName} to apply.`
+    );
   };
 
   const removeCoupon = () => {
@@ -2232,6 +2284,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         total,
         appliedCoupon,
         applyCoupon,
+        claimDeal,
         removeCoupon,
         orders,
         activeTrackingOrder,

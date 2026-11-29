@@ -12,6 +12,7 @@ export type CouponErrorCode =
   | 'COUPON_INACTIVE'
   | 'COUPON_EXPIRED'
   | 'COUPON_MIN_SUBTOTAL'
+  | 'COUPON_WRONG_RESTAURANT'
   | 'COUPON_ALREADY_REDEEMED';
 
 export interface CouponRedemptionRecord {
@@ -31,7 +32,8 @@ class CouponEngineService {
   public validateCoupon(
     code: string,
     subtotal: number,
-    customerPhone: string
+    customerPhone: string,
+    restaurantId?: string
   ): {
     isValid: boolean;
     coupon?: PromoCoupon;
@@ -84,6 +86,17 @@ class CouponEngineService {
         isFreeDelivery: false,
         error: `Coupon ${coupon.code} expired on ${coupon.validUntil}.`,
         errorCode: 'COUPON_EXPIRED',
+      };
+    }
+
+    // Check restaurant scoping if coupon is tied to a specific restaurant
+    if (coupon.restaurantId && restaurantId && coupon.restaurantId !== restaurantId) {
+      return {
+        isValid: false,
+        calculatedDiscount: 0,
+        isFreeDelivery: false,
+        error: `Coupon ${coupon.code} is only valid for ${coupon.restaurantName || coupon.restaurantId}.`,
+        errorCode: 'COUPON_WRONG_RESTAURANT',
       };
     }
 
