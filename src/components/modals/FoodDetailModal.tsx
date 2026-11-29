@@ -37,6 +37,23 @@ export const FoodDetailModal: React.FC = () => {
     }
   }, [inspectingFood]);
 
+  const addOnTotal = selectedAddOns.reduce((sum, a) => sum + a.price, 0);
+  const singlePrice = inspectingFood
+    ? inspectingFood.item.price + sizeExtraPrice + addOnTotal
+    : 0;
+  const totalPrice = singlePrice * quantity;
+
+  useEffect(() => {
+    if (!inspectingFood) {
+      prevSinglePriceRef.current = null;
+      return;
+    }
+    if (prevSinglePriceRef.current !== null && prevSinglePriceRef.current !== singlePrice) {
+      setPriceHighlightKey((k) => k + 1);
+    }
+    prevSinglePriceRef.current = singlePrice;
+  }, [inspectingFood, singlePrice]);
+
   if (!inspectingFood) return null;
 
   const { item, restaurant } = inspectingFood;
@@ -54,17 +71,6 @@ export const FoodDetailModal: React.FC = () => {
         : [...prev, addon]
     );
   };
-
-  const addOnTotal = selectedAddOns.reduce((sum, a) => sum + a.price, 0);
-  const singlePrice = item.price + sizeExtraPrice + addOnTotal;
-  const totalPrice = singlePrice * quantity;
-
-  useEffect(() => {
-    if (prevSinglePriceRef.current !== null && prevSinglePriceRef.current !== singlePrice) {
-      setPriceHighlightKey((k) => k + 1);
-    }
-    prevSinglePriceRef.current = singlePrice;
-  }, [singlePrice]);
 
   const handleAdd = () => {
     addToCart(
