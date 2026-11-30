@@ -23,9 +23,12 @@ import { validateBDPhone } from '../../security/validation';
 export const ProfileView: React.FC = () => {
   const {
     user,
+    authenticatedUser,
     loginUser,
+    updateUserProfile,
     logoutUser,
     setIsAuthModalOpen,
+    isSupabaseConfigured: isSupabaseConnected,
     orders,
     favoriteRestaurantIds,
     reservations,
@@ -54,7 +57,7 @@ export const ProfileView: React.FC = () => {
   const [addrInstructions, setAddrInstructions] = useState('');
   const [addrError, setAddrError] = useState<string | undefined>();
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextErrs: typeof profileErrors = {};
     if (editName.trim().length < 2) {
@@ -69,7 +72,7 @@ export const ProfileView: React.FC = () => {
       return;
     }
     setProfileErrors({});
-    loginUser(editPhone.trim(), editName.trim());
+    await updateUserProfile(editName.trim(), editPhone.trim());
     setIsEditingProfile(false);
   };
 
@@ -139,14 +142,29 @@ export const ProfileView: React.FC = () => {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-bold text-ink truncate">
-                  {user.isLoggedIn ? user.name : isBn ? 'অতিথি ব্যবহারকারী' : 'Guest account'}
+                  {user.isLoggedIn ? user.name : isBn ? 'অতিথি ব্যবহারকারী' : 'Guest Account'}
                 </h1>
-                <span className="text-xs font-medium px-2 py-0.5 rounded bg-surface-100 border border-border text-ink-muted">
-                  {isBn ? 'লোকাল ডেমো সেশন' : 'Local demo session'}
-                </span>
+                {user.isLoggedIn ? (
+                  <span className={`text-xs font-semibold px-2 py-0.5 rounded border ${user.role === 'ADMIN'
+                      ? 'bg-purple-50 border-purple-200 text-purple-800'
+                      : user.role === 'RESTAURANT'
+                        ? 'bg-amber-50 border-amber-200 text-amber-800'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}>
+                    {isSupabaseConnected ? (isBn ? 'সুভাব্যাস সেশন' : 'Supabase Auth') : (isBn ? 'ডেমো সেশন' : 'Demo Session')} · {user.role || 'CUSTOMER'}
+                  </span>
+                ) : (
+                  <span className="text-xs font-medium px-2 py-0.5 rounded bg-surface-100 border border-border text-ink-muted">
+                    {isBn ? 'অতিথি মোড (লগইন ছাড়া ব্রাউজিং)' : 'Guest Mode (Browsing only)'}
+                  </span>
+                )}
               </div>
               <p className="text-sm text-ink-muted mt-0.5 truncate">
-                {user.phone} · {user.email}
+                {user.isLoggedIn
+                  ? `${user.phone || (isBn ? 'মোবাইল নম্বর নেই' : 'No phone')} · ${user.email || ''}`
+                  : isBn
+                    ? 'মেনু ও রেস্তোরাঁ দেখতে লগইন প্রয়োজন নেই। অর্ডার করতে সাইন ইন করুন।'
+                    : 'Browsing public catalog. Sign in to place orders and manage profile.'}
               </p>
             </div>
           </div>

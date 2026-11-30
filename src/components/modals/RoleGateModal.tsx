@@ -141,27 +141,66 @@ export const RoleGateModal: React.FC<RoleGateModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4" noValidate>
-          <div className="rounded-xl border border-border bg-surface-warm p-3 flex items-center justify-between gap-3">
-            <div className="min-w-0 text-xs">
-              <p className="font-semibold text-ink">
-                {isBn ? 'ডেমো পোর্টাল অ্যাক্সেস' : 'Demo portal credentials'}
-              </p>
-              <p className="font-mono text-ink-muted truncate mt-0.5">
-                {meta.demoEmail} · {meta.demoPassword}
-              </p>
+          {targetRole === 'RESTAURANT' ? (
+            <div className="space-y-2">
+              <div className="rounded-xl border border-border bg-surface-warm p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0 text-xs">
+                  <p className="font-semibold text-ink">Takeout Kitchen Lead</p>
+                  <p className="font-mono text-ink-muted truncate mt-0.5">partner@takeout.com · KhabarPartner@2026</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIdentifier('partner@takeout.com');
+                    setPassword('KhabarPartner@2026');
+                    setErrorMsg(null);
+                  }}
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-50 border border-border text-xs font-semibold text-brand-700 hover:border-brand-600 shrink-0"
+                >
+                  {isBn ? 'টেকআউট' : 'Takeout'}
+                </button>
+              </div>
+              <div className="rounded-xl border border-border bg-surface-warm p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0 text-xs">
+                  <p className="font-semibold text-ink">Kacchi Bhai Kitchen Lead</p>
+                  <p className="font-mono text-ink-muted truncate mt-0.5">partner@kacchibhai.com · KhabarPartner@2026</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIdentifier('partner@kacchibhai.com');
+                    setPassword('KhabarPartner@2026');
+                    setErrorMsg(null);
+                  }}
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-50 border border-border text-xs font-semibold text-brand-700 hover:border-brand-600 shrink-0"
+                >
+                  {isBn ? 'কাচ্চি ভাই' : 'Kacchi Bhai'}
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setIdentifier(meta.demoEmail);
-                setPassword(meta.demoPassword);
-                setErrorMsg(null);
-              }}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-50 border border-border text-xs font-semibold text-brand-700 hover:border-brand-600 shrink-0"
-            >
-              {isBn ? 'বসান' : 'Fill demo'}
-            </button>
-          </div>
+          ) : (
+            <div className="rounded-xl border border-border bg-surface-warm p-3 flex items-center justify-between gap-3">
+              <div className="min-w-0 text-xs">
+                <p className="font-semibold text-ink">
+                  {isBn ? 'ডেমো পোর্টাল অ্যাক্সেস' : 'Demo portal credentials'}
+                </p>
+                <p className="font-mono text-ink-muted truncate mt-0.5">
+                  {meta.demoEmail} · {meta.demoPassword}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIdentifier(meta.demoEmail);
+                  setPassword(meta.demoPassword);
+                  setErrorMsg(null);
+                }}
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-50 border border-border text-xs font-semibold text-brand-700 hover:border-brand-600 shrink-0"
+              >
+                {isBn ? 'বসান' : 'Fill demo'}
+              </button>
+            </div>
+          )}
 
           <div>
             <label htmlFor="gate-email" className="block text-xs font-semibold text-ink mb-1.5">

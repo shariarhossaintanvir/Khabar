@@ -175,7 +175,7 @@ export const FoodDetailModal: React.FC = () => {
               >
                 {formatBDT(singlePrice)}
               </span>
-              {item.originalPrice && sizeExtraPrice === 0 && addOnTotal === 0 && (
+              {item.originalPrice != null && item.originalPrice > item.price && sizeExtraPrice === 0 && addOnTotal === 0 && (
                 <span className="text-xs text-ink-muted line-through block">
                   {formatBDT(item.originalPrice)}
                 </span>
@@ -407,11 +407,10 @@ export const FoodDetailModal: React.FC = () => {
             onPointerUp={() => setIsPressingAdd(false)}
             onPointerCancel={() => setIsPressingAdd(false)}
             onPointerLeave={() => setIsPressingAdd(false)}
-            className={`flex-1 min-h-[46px] px-4 rounded-xl font-medium text-sm flex items-center justify-between transition-colors ${
-              isSoldOut
+            className={`flex-1 min-h-[46px] px-4 rounded-xl font-medium text-sm flex items-center justify-between transition-colors ${isSoldOut
                 ? 'bg-ink/30 cursor-not-allowed text-white/70'
                 : 'bg-brand-600 hover:bg-brand-700 text-white'
-            }`}
+              }`}
           >
             <span>{isSoldOut ? (isBn ? 'পদটি শেষ' : 'Sold Out') : t.addToCartBtn}</span>
             <span

@@ -327,7 +327,7 @@ export const RestaurantDetailView: React.FC = () => {
                       <span className="font-semibold text-sm sm:text-base text-ink">
                         {formatBDT(item.price)}
                       </span>
-                      {item.originalPrice && (
+                      {item.originalPrice != null && item.originalPrice > item.price && (
                         <span className="text-xs text-ink-muted line-through">
                           {formatBDT(item.originalPrice)}
                         </span>

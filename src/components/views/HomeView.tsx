@@ -360,7 +360,7 @@ export const HomeView: React.FC = () => {
                     <span className="title-4 font-semibold text-ink">
                       {formatBDT(food.price)}
                     </span>
-                    {food.originalPrice && (
+                    {food.originalPrice != null && food.originalPrice > food.price && (
                       <span className="caption-5 text-ink-muted line-through">
                         {formatBDT(food.originalPrice)}
                       </span>

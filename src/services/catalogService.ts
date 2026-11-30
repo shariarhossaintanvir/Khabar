@@ -266,3 +266,130 @@ export async function fetchKhabarCatalog(): Promise<FetchCatalogResult> {
     isFromSupabase: true,
   };
 }
+
+/**
+ * Updates a menu item's attributes (e.g. price, isAvailable, name) in Supabase.
+ * In connected mode, mutation is evaluated against PostgreSQL RLS policies
+ * ensuring only authorized managers (Admin or assigned Kitchen staff) can update it.
+ */
+export async function updateMenuItemInDatabase(
+  itemId: string,
+  restaurantId: string,
+  updates: Partial<MenuItem>
+): Promise<{ success: boolean; error?: string }> {
+  if (!isSupabaseConfigured() || !supabase) {
+    return { success: true };
+  }
+
+  const payload: Record<string, any> = {
+    updated_at: new Date().toISOString(),
+  };
+
+  if (updates.name !== undefined) payload.name = updates.name;
+  if (updates.bengaliName !== undefined) payload.bengali_name = updates.bengaliName;
+  if (updates.description !== undefined) payload.description = updates.description;
+  if (updates.price !== undefined) payload.price = updates.price;
+  if (updates.originalPrice !== undefined) payload.original_price = updates.originalPrice;
+  if (updates.category !== undefined) payload.category = updates.category;
+  if (updates.image !== undefined) payload.image = updates.image;
+  if (updates.isPopular !== undefined) payload.is_popular = updates.isPopular;
+  if (updates.isSpicy !== undefined) payload.is_spicy = updates.isSpicy;
+  if (updates.isVeg !== undefined) payload.is_veg = updates.isVeg;
+  if (updates.isAvailable !== undefined) payload.is_available = updates.isAvailable;
+  if (updates.sauces !== undefined) payload.sauces = updates.sauces;
+
+  const { error } = await supabase
+    .from('menu_items')
+    .update(payload)
+    .eq('id', itemId)
+    .eq('restaurant_id', restaurantId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  return { success: true };
+}
+
+/**
+ * Adds a new menu item to Supabase.
+ */
+export async function addMenuItemInDatabase(
+  restaurantId: string,
+  item: MenuItem
+): Promise<{ success: boolean; error?: string }> {
+  if (!isSupabaseConfigured() || !supabase) {
+    return { success: true };
+  }
+
+  const payload = {
+    id: item.id,
+    restaurant_id: restaurantId,
+    category: item.category,
+    name: item.name,
+    bengali_name: item.bengaliName || item.name,
+    description: item.description || '',
+    price: item.price,
+    original_price: item.originalPrice ?? null,
+    image: item.image || '',
+    rating: item.rating ?? 4.5,
+    reviews_count: item.reviewsCount ?? 0,
+    is_popular: Boolean(item.isPopular),
+    is_spicy: Boolean(item.isSpicy),
+    is_veg: Boolean(item.isVeg),
+    is_available: item.isAvailable !== false,
+    sauces: item.sauces || [],
+    is_published: true,
+    display_order: 99,
+  };
+
+  const { error } = await supabase.from('menu_items').insert(payload);
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  return { success: true };
+}
+
+/**
+ * Deletes a menu item from Supabase.
+ */
+export async function deleteMenuItemInDatabase(
+  itemId: string,
+  restaurantId: string
+): Promise<{ success: boolean; error?: string }> {
+  if (!isSupabaseConfigured() || !supabase) {
+    return { success: true };
+  }
+
+  const { error } = await supabase
+    .from('menu_items')
+    .delete()
+    .eq('id', itemId)
+    .eq('restaurant_id', restaurantId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  return { success: true };
+}
+
+/**
+ * Toggles restaurant open status in Supabase.
+ */
+export async function updateRestaurantOpenInDatabase(
+  restaurantId: string,
+  isOpen: boolean
+): Promise<{ success: boolean; error?: string }> {
+  if (!isSupabaseConfigured() || !supabase) {
+    return { success: true };
+  }
+
+  const { error } = await supabase
+    .from('restaurants')
+    .update({ is_open: isOpen, updated_at: new Date().toISOString() })
+    .eq('id', restaurantId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  return { success: true };
+}

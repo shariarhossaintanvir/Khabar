@@ -33,8 +33,14 @@ import { orderEngine, resolveDeliveryPricing, type OrderStatus } from '../securi
 import { couponEngine } from '../security/couponEngine';
 import { paymentSecurity } from '../security/paymentSecurity';
 import { auditLogger, type AuditLogEntry } from '../security/auditLogger';
-import { fetchKhabarCatalog } from '../services/catalogService';
-import { isSupabaseConfigured } from '../lib/supabase';
+import {
+  fetchKhabarCatalog,
+  updateMenuItemInDatabase,
+  addMenuItemInDatabase,
+  deleteMenuItemInDatabase,
+  updateRestaurantOpenInDatabase,
+} from '../services/catalogService';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import {
   assertPermission,
   assertCanManageRestaurant,
@@ -293,6 +299,7 @@ interface KhabarContextType {
   user: UserProfile;
   authenticatedUser: AuthenticatedUser | null;
   loginUser: (phoneOrEmail: string, name?: string) => void;
+  updateUserProfile: (name: string, phone: string) => Promise<{ success: boolean; error?: string }>;
   loginWithPassword: (identifier: string, pass: string) => Promise<{ success: boolean; user?: AuthenticatedUser; error?: string }>;
   loginWithRoleCredentials: (identifier: string, pass: string, targetRole: UserRole) => Promise<{ success: boolean; user?: AuthenticatedUser; error?: string }>;
   registerCustomer: (name: string, phone: string, pass: string) => Promise<{ success: boolean; user?: AuthenticatedUser; error?: string }>;
@@ -438,6 +445,9 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Authentication State
   const [authenticatedUser, setAuthenticatedUser] = useState<AuthenticatedUser | null>(() => {
+    if (isSupabaseConfigured()) {
+      return null;
+    }
     try {
       const params = new URLSearchParams(window.location.search);
       const modeParam = params.get('mode');
@@ -481,6 +491,15 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   });
 
   const [user, setUser] = useState<UserProfile>(() => {
+    if (isSupabaseConfigured()) {
+      return {
+        name: 'Guest Foodie',
+        email: '',
+        phone: '',
+        role: 'CUSTOMER',
+        isLoggedIn: false,
+      };
+    }
     try {
       const params = new URLSearchParams(window.location.search);
       const modeParam = params.get('mode');
@@ -748,6 +767,121 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     setActivePartnerRestaurantIdState(id);
   };
+
+  // Synchronize authenticated identity and RBAC permissions from Supabase Auth & Database
+  const syncSupabaseUser = useCallback(async (session: any): Promise<AuthenticatedUser | null> => {
+    if (!session?.user) {
+      setAuthenticatedUser(null);
+      setUser({
+        name: 'Guest Foodie',
+        email: '',
+        phone: '',
+        role: 'CUSTOMER',
+        isLoggedIn: false,
+      });
+      return null;
+    }
+
+    if (!supabase) return null;
+
+    try {
+      const userId = session.user.id;
+      const email = session.user.email || '';
+
+      // 1. Fetch Profile
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('name, phone')
+        .eq('id', userId)
+        .maybeSingle();
+
+      // 2. Fetch Roles
+      const { data: rolesData } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId);
+
+      const roles = (rolesData || []).map((r: any) => r.role as UserRole);
+
+      let derivedRole: UserRole = 'CUSTOMER';
+      if (roles.includes('ADMIN')) {
+        derivedRole = 'ADMIN';
+      } else if (roles.includes('RESTAURANT')) {
+        derivedRole = 'RESTAURANT';
+      } else if (roles.includes('RIDER')) {
+        derivedRole = 'RIDER';
+      }
+
+      // 3. Fetch Staff assignment if applicable
+      let restId: string | undefined = undefined;
+      const { data: staffData } = await supabase
+        .from('restaurant_staff')
+        .select('restaurant_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (staffData?.restaurant_id) {
+        restId = staffData.restaurant_id;
+        setActivePartnerRestaurantIdState(staffData.restaurant_id);
+      }
+
+      const resolvedName = profile?.name || session.user.user_metadata?.name || email.split('@')[0] || 'User';
+      const resolvedPhone = profile?.phone || session.user.user_metadata?.phone || '';
+
+      const authUser: AuthenticatedUser = {
+        id: userId,
+        name: resolvedName,
+        email,
+        phone: resolvedPhone,
+        role: derivedRole,
+        restaurantId: restId,
+        token: session.access_token,
+        expiresAt: session.expires_at ? session.expires_at * 1000 : Date.now() + 3600000,
+      };
+
+      setAuthenticatedUser(authUser);
+      setUser({
+        name: resolvedName,
+        email,
+        phone: resolvedPhone,
+        role: derivedRole,
+        isLoggedIn: true,
+      });
+
+      return authUser;
+    } catch (err) {
+      console.error('Error synchronizing Supabase session:', err);
+      return null;
+    }
+  }, []);
+
+  // Supabase Auth Session Restoration and Event Listener
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !supabase) {
+      return;
+    }
+
+    let isMounted = true;
+
+    // 1. Restore session on mount / page reload
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (isMounted) {
+        syncSupabaseUser(session);
+      }
+    });
+
+    // 2. Listen to real-time auth state changes (sign in, sign out, token refresh)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (isMounted) {
+        syncSupabaseUser(session);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, [syncSupabaseUser]);
 
   // Orders State (Seeded with initial demo orders)
   const [orders, setOrders] = useState<OrderRecord[]>([
@@ -1676,7 +1810,35 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const isRestaurantFavorited = (id: string) => favoriteRestaurantIds.includes(id);
 
   // Authentication Handlers
+  const updateUserProfile = async (name: string, phone: string): Promise<{ success: boolean; error?: string }> => {
+    const cleanName = sanitizeText(name, 60);
+    const cleanPhone = sanitizeText(phone, 30);
+
+    if (isSupabaseConfigured() && supabase && authenticatedUser) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ name: cleanName, phone: cleanPhone, updated_at: new Date().toISOString() })
+        .eq('id', authenticatedUser.id);
+
+      if (error) {
+        showToast(error.message, 'error');
+        return { success: false, error: error.message };
+      }
+    }
+
+    setUser((prev) => ({ ...prev, name: cleanName, phone: cleanPhone }));
+    if (authenticatedUser) {
+      setAuthenticatedUser((prev) => prev ? { ...prev, name: cleanName, phone: cleanPhone } : null);
+    }
+    showToast(language === 'bn' ? 'প্রোফাইল আপডেট হয়েছে!' : 'Profile updated successfully!', 'success');
+    return { success: true };
+  };
+
   const loginUser = (phoneOrEmail: string, name = 'Tanvir Ahmed') => {
+    if (authenticatedUser) {
+      updateUserProfile(name, phoneOrEmail);
+      return;
+    }
     const updated = {
       name: sanitizeText(name, 60),
       phone: phoneOrEmail.includes('@') ? '+880 1712-345678' : phoneOrEmail,
@@ -1697,6 +1859,32 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const loginWithPassword = async (identifier: string, pass: string) => {
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: identifier.trim(),
+          password: pass,
+        });
+
+        if (error) {
+          const isInvalid = error.message.toLowerCase().includes('invalid login credentials') || error.message.toLowerCase().includes('invalid');
+          const errorMsg = isInvalid
+            ? (language === 'bn' ? 'ভুল ইমেইল বা পাসওয়ার্ড। অনুগ্রহ করে আবার চেষ্টা করুন।' : 'Invalid email or password. Please verify your credentials.')
+            : error.message;
+          return { success: false, error: errorMsg };
+        }
+
+        if (data.session) {
+          const authUser = await syncSupabaseUser(data.session);
+          setIsAuthModalOpen(false);
+          showToast(language === 'bn' ? `স্বাগতম, ${authUser?.name || 'ব্যবহারকারী'}!` : `Welcome back, ${authUser?.name || 'Foodie'}!`);
+          return { success: true, user: authUser || undefined };
+        }
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Authentication failed' };
+      }
+    }
+
     const result = await authService.loginWithPassword(identifier, pass);
     if (result.success && result.user) {
       setAuthenticatedUser(result.user);
@@ -1707,12 +1895,51 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         role: result.user.role,
         isLoggedIn: true,
       });
+      if (result.user.restaurantId) {
+        setActivePartnerRestaurantIdState(result.user.restaurantId);
+      }
       setIsAuthModalOpen(false);
+      showToast(`Welcome back, ${result.user.name}!`);
     }
     return result;
   };
 
   const loginWithRoleCredentials = async (identifier: string, pass: string, targetRole: UserRole) => {
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: identifier.trim(),
+          password: pass,
+        });
+
+        if (error) {
+          const isInvalid = error.message.toLowerCase().includes('invalid login credentials') || error.message.toLowerCase().includes('invalid');
+          const errorMsg = isInvalid
+            ? (language === 'bn' ? 'ভুল পোর্টাল ক্রেডেনশিয়াল। অনুগ্রহ করে সঠিক তথ্য দিন।' : 'Invalid portal credentials. Access denied.')
+            : error.message;
+          return { success: false, error: errorMsg };
+        }
+
+        if (data.session) {
+          const authUser = await syncSupabaseUser(data.session);
+          if (!authUser) {
+            return { success: false, error: 'Could not load user profile or permissions.' };
+          }
+
+          if (authUser.role !== targetRole && authUser.role !== 'ADMIN') {
+            return {
+              success: false,
+              error: `Credentials authorized for role ${authUser.role}, but ${targetRole} is required.`,
+            };
+          }
+
+          return { success: true, user: authUser };
+        }
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Authentication failed' };
+      }
+    }
+
     const result = await authService.loginWithPassword(identifier, pass);
     if (result.success && result.user) {
       if (result.user.role !== targetRole && result.user.role !== 'ADMIN') {
@@ -1729,11 +1956,52 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         role: result.user.role,
         isLoggedIn: true,
       });
+      if (result.user.restaurantId) {
+        setActivePartnerRestaurantIdState(result.user.restaurantId);
+      }
     }
     return result;
   };
 
   const registerCustomer = async (name: string, phone: string, pass: string) => {
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        const cleanEmail = phone.includes('@') ? phone.trim() : `${phone.replace(/\D/g, '')}@khabar.com`;
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password: pass,
+          options: {
+            data: {
+              name: sanitizeText(name, 60),
+              phone: sanitizeText(phone, 30),
+            },
+          },
+        });
+
+        if (error) {
+          return { success: false, error: error.message };
+        }
+
+        if (data.session) {
+          const authUser = await syncSupabaseUser(data.session);
+          setIsAuthModalOpen(false);
+          showToast(language === 'bn' ? `স্বাগতম, ${name}!` : `Welcome to KHABAR, ${name}!`);
+          return { success: true, user: authUser || undefined };
+        } else {
+          showToast(
+            language === 'bn'
+              ? 'অ্যাকাউন্ট তৈরি হয়েছে! সাইন ইন করুন।'
+              : 'Account created successfully! Please sign in.',
+            'info'
+          );
+          setAuthMode('login');
+          return { success: true };
+        }
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'Registration failed' };
+      }
+    }
+
     const result = await authService.registerCustomer(name, phone, pass);
     if (result.success && result.user) {
       setAuthenticatedUser(result.user);
@@ -1769,14 +2037,22 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return result;
   };
 
-  const logoutUser = () => {
-    authService.logout(authenticatedUser?.token);
+  const logoutUser = async () => {
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch (err) {
+        console.error('Error signing out of Supabase:', err);
+      }
+    } else {
+      authService.logout(authenticatedUser?.token);
+    }
     const guest = { name: 'Guest Foodie', phone: '', email: '', role: 'CUSTOMER' as UserRole, isLoggedIn: false };
     setUser(guest);
     setAuthenticatedUser(null);
     setPortalModeState('customer');
     setCurrentView('home');
-    showToast('Signed out of KHABAR.');
+    showToast(language === 'bn' ? 'খাবার থেকে সাইন আউট হয়েছে।' : 'Signed out of KHABAR.');
   };
 
   // Saved Addresses
@@ -2061,22 +2337,46 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast('Restaurant removed from platform.', 'info');
   };
 
-  const toggleRestaurantOpenStatus = (restaurantId: string) => {
+  const toggleRestaurantOpenStatus = async (restaurantId: string) => {
     if (!assertCanManageRestaurant(authenticatedUser, restaurantId)) {
       showToast('Unauthorized: You do not have permission to modify this restaurant.', 'error');
       return;
     }
 
+    const currentRest = restaurants.find((r) => r.id === restaurantId);
+    const nextStatus = currentRest ? !currentRest.isOpen : true;
+
+    if (isSupabaseConfigured() && supabase) {
+      const res = await updateRestaurantOpenInDatabase(restaurantId, nextStatus);
+      if (!res.success) {
+        showToast(res.error || 'Failed to update restaurant status in database.', 'error');
+        return;
+      }
+    }
+
     setRestaurants((prev) =>
-      prev.map((r) => (r.id === restaurantId ? { ...r, isOpen: !r.isOpen } : r))
+      prev.map((r) => (r.id === restaurantId ? { ...r, isOpen: nextStatus } : r))
     );
     showToast('Restaurant operating hours updated.');
   };
 
-  const toggleMenuItemAvailability = (restaurantId: string, itemId: string) => {
+  const toggleMenuItemAvailability = async (restaurantId: string, itemId: string) => {
     if (!assertCanManageRestaurant(authenticatedUser, restaurantId)) {
       showToast('Unauthorized: You do not have permission to modify this menu item.', 'error');
       return;
+    }
+
+    const currentItem = restaurants
+      .find((r) => r.id === restaurantId)
+      ?.menuItems.find((item) => item.id === itemId);
+    const nextAvailable = currentItem ? currentItem.isAvailable === false : false;
+
+    if (isSupabaseConfigured() && supabase) {
+      const res = await updateMenuItemInDatabase(itemId, restaurantId, { isAvailable: nextAvailable });
+      if (!res.success) {
+        showToast(res.error || 'Failed to update stock status in database.', 'error');
+        return;
+      }
     }
 
     setRestaurants((prev) =>
@@ -2085,7 +2385,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return {
           ...r,
           menuItems: r.menuItems.map((item) =>
-            item.id === itemId ? { ...item, isAvailable: item.isAvailable === false ? true : false } : item
+            item.id === itemId ? { ...item, isAvailable: nextAvailable } : item
           ),
         };
       })
@@ -2093,7 +2393,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast('Menu item stock status updated.');
   };
 
-  const addMenuItem = (restaurantId: string, itemData: Omit<MenuItem, 'id'>) => {
+  const addMenuItem = async (restaurantId: string, itemData: Omit<MenuItem, 'id'>) => {
     if (!assertCanManageRestaurant(authenticatedUser, restaurantId)) {
       showToast('Unauthorized: You do not have permission to add dishes to this restaurant.', 'error');
       return;
@@ -2107,6 +2407,15 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       restaurantName: targetRest?.name || 'Restaurant',
       isAvailable: true,
     };
+
+    if (isSupabaseConfigured() && supabase) {
+      const res = await addMenuItemInDatabase(restaurantId, newItem);
+      if (!res.success) {
+        showToast(res.error || 'Failed to add dish to database.', 'error');
+        return;
+      }
+    }
+
     setRestaurants((prev) =>
       prev.map((r) => {
         if (r.id !== restaurantId) return r;
@@ -2121,10 +2430,18 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast(`Added ${newItem.name} to menu!`, 'success');
   };
 
-  const updateMenuItem = (restaurantId: string, itemId: string, updates: Partial<MenuItem>) => {
+  const updateMenuItem = async (restaurantId: string, itemId: string, updates: Partial<MenuItem>) => {
     if (!assertCanManageRestaurant(authenticatedUser, restaurantId)) {
       showToast('Unauthorized: You do not have permission to update this dish.', 'error');
       return;
+    }
+
+    if (isSupabaseConfigured() && supabase) {
+      const res = await updateMenuItemInDatabase(itemId, restaurantId, updates);
+      if (!res.success) {
+        showToast(res.error || 'Failed to update dish in database.', 'error');
+        return;
+      }
     }
 
     setRestaurants((prev) =>
@@ -2141,10 +2458,18 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast('Menu item updated successfully.', 'success');
   };
 
-  const deleteMenuItem = (restaurantId: string, itemId: string) => {
+  const deleteMenuItem = async (restaurantId: string, itemId: string) => {
     if (!assertCanManageRestaurant(authenticatedUser, restaurantId)) {
       showToast('Unauthorized: You do not have permission to delete this dish.', 'error');
       return;
+    }
+
+    if (isSupabaseConfigured() && supabase) {
+      const res = await deleteMenuItemInDatabase(itemId, restaurantId);
+      if (!res.success) {
+        showToast(res.error || 'Failed to delete dish from database.', 'error');
+        return;
+      }
     }
 
     setRestaurants((prev) =>
@@ -2433,6 +2758,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         user,
         authenticatedUser,
         loginUser,
+        updateUserProfile,
         loginWithPassword,
         loginWithRoleCredentials,
         registerCustomer,
