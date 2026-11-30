@@ -326,12 +326,19 @@ export const HomeView: React.FC = () => {
                   onClick={() => openFoodModal(food, parentRest)}
                   className="text-left w-full"
                 >
-                  <div className="h-36 w-full rounded-lg overflow-hidden bg-surface-100 mb-3">
+                  <div className="relative h-36 w-full rounded-lg overflow-hidden bg-surface-100 mb-3">
                     <FoodImage
                       src={food.image}
                       alt={isBn ? food.bengaliName : food.name}
                       className="w-full h-full object-cover"
                     />
+                    {food.isAvailable === false && (
+                      <div className="absolute inset-0 bg-charcoal-900/50 backdrop-blur-xs flex items-center justify-center">
+                        <span className="caption-4 font-medium text-white bg-rose-600/90 px-2 py-0.5 rounded">
+                          {isBn ? 'শেষ' : 'Sold out'}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <span className="caption-4 text-ink-muted block truncate">
                     {isBn ? parentRest.bengaliName : food.restaurantName}
@@ -362,11 +369,22 @@ export const HomeView: React.FC = () => {
 
                   <button
                     type="button"
+                    disabled={food.isAvailable === false}
                     onClick={() => openFoodModal(food, parentRest)}
-                    className="inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-surface-50 hover:bg-brand-600 text-brand-700 hover:text-white active:scale-[0.98] caption-3 border border-brand-200 hover:border-brand-600 transition-colors duration-300 ease-craft"
+                    className={`inline-flex items-center gap-1 px-3 h-9 rounded-lg caption-3 border transition-colors duration-300 ease-craft ${
+                      food.isAvailable === false
+                        ? 'bg-surface-100 text-ink-muted border-ink/10 cursor-not-allowed opacity-60'
+                        : 'bg-surface-50 hover:bg-brand-600 text-brand-700 hover:text-white active:scale-[0.98] border-brand-200 hover:border-brand-600'
+                    }`}
                   >
-                    <Plus className="w-4 h-4 stroke-[1.5]" />
-                    <span>{t.addToBag}</span>
+                    {food.isAvailable === false ? (
+                      <span>{isBn ? 'শেষ' : 'Sold out'}</span>
+                    ) : (
+                      <>
+                        <Plus className="w-4 h-4 stroke-[1.5]" />
+                        <span>{t.addToBag}</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -515,10 +533,15 @@ export const HomeView: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  disabled={item.isAvailable === false}
                   onClick={() => openFoodModal(item, parentRest)}
-                  className="px-3 h-9 rounded-lg bg-charcoal-900 hover:bg-charcoal-800 active:scale-[0.98] text-white caption-3 shrink-0 transition-colors duration-300 ease-craft"
+                  className={`px-3 h-9 rounded-lg caption-3 shrink-0 transition-colors duration-300 ease-craft ${
+                    item.isAvailable === false
+                      ? 'bg-surface-100 text-ink-muted border border-ink/10 cursor-not-allowed opacity-60'
+                      : 'bg-charcoal-900 hover:bg-charcoal-800 active:scale-[0.98] text-white'
+                  }`}
                 >
-                  {t.addToBag}
+                  {item.isAvailable === false ? (isBn ? 'শেষ' : 'Sold out') : t.addToBag}
                 </button>
               </div>
             );

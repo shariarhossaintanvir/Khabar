@@ -10,6 +10,7 @@ import { AuthModal } from './components/modals/AuthModal';
 import { ReviewModal } from './components/modals/ReviewModal';
 import { NotificationDrawer } from './components/modals/NotificationDrawer';
 import { Toast } from './components/common/Toast';
+import { DatabaseStatusBanner } from './components/common/DatabaseStatusBanner';
 import { RoleGateModal } from './components/modals/RoleGateModal';
 import { ConfirmationDialog } from './components/shared/ConfirmationDialog';
 
@@ -85,6 +86,9 @@ const MainAppContent: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-surface-warm text-ink font-sans selection:bg-brand-600 selection:text-white">
       {/* Toast Alert */}
       <Toast />
+
+      {/* Database Connection Status & Retry Banner */}
+      <DatabaseStatusBanner />
 
       {/* Top Customer Navigation (shown when in customer mode) */}
       {isCustomerPortal && <Header />}

@@ -122,6 +122,8 @@ github_token*
 *.db3
 *.s3db
 *.sql
+!supabase/**/*.sql
+!supabase/*.sql
 *.dump
 *.rdb
 *.sql.gz

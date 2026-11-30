@@ -33,6 +33,8 @@ import { orderEngine, resolveDeliveryPricing, type OrderStatus } from '../securi
 import { couponEngine } from '../security/couponEngine';
 import { paymentSecurity } from '../security/paymentSecurity';
 import { auditLogger, type AuditLogEntry } from '../security/auditLogger';
+import { fetchKhabarCatalog } from '../services/catalogService';
+import { isSupabaseConfigured } from '../lib/supabase';
 import {
   assertPermission,
   assertCanManageRestaurant,
@@ -225,6 +227,15 @@ interface KhabarContextType {
   openRestaurantDetail: (restaurantId: string) => void;
   toggleRestaurantOpenStatus: (restaurantId: string) => void;
   toggleMenuItemAvailability: (restaurantId: string, itemId: string) => void;
+  updateCatalogItemPrice: (restaurantId: string, itemId: string, newPrice: number) => void;
+
+  // Catalog Database State (Supabase Phase 1)
+  catalogLoading: boolean;
+  catalogError: string | null;
+  isFromSupabase: boolean;
+  isSupabaseConfigured: boolean;
+  retryFetchCatalog: () => Promise<void>;
+  dismissCatalogError: () => void;
 
   // Food Customization Modal
   inspectingFood: { item: MenuItem; restaurant: Restaurant } | null;
@@ -613,6 +624,107 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Restaurant Catalog
   const [restaurants, setRestaurants] = useState<Restaurant[]>(RESTAURANTS);
   const [activeRestaurant, setActiveRestaurant] = useState<Restaurant | null>(RESTAURANTS[0]);
+
+  // Catalog Database State (Supabase Phase 1)
+  const isSupabaseEnvConfigured = isSupabaseConfigured();
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(isSupabaseEnvConfigured);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [isFromSupabase, setIsFromSupabase] = useState<boolean>(false);
+
+  const loadCatalog = useCallback(async () => {
+    if (!isSupabaseConfigured()) {
+      setRestaurants(RESTAURANTS);
+      setCatalogLoading(false);
+      setCatalogError(null);
+      setIsFromSupabase(false);
+      return;
+    }
+
+    setCatalogLoading(true);
+    setCatalogError(null);
+    try {
+      const res = await fetchKhabarCatalog();
+      if (res.isFromSupabase && res.restaurants.length > 0) {
+        setRestaurants(res.restaurants);
+        setIsFromSupabase(true);
+        setActiveRestaurant((prev) => {
+          if (!prev) return res.restaurants[0] || null;
+          return res.restaurants.find((r) => r.id === prev.id) || res.restaurants[0] || null;
+        });
+      } else {
+        setRestaurants(RESTAURANTS);
+        setIsFromSupabase(false);
+      }
+      setCatalogLoading(false);
+    } catch (err: any) {
+      console.warn('[CatalogService] Failed to load remote catalog, falling back to demo catalog:', err);
+      setCatalogLoading(false);
+      setCatalogError(err?.message || 'Database connection failure');
+      setRestaurants(RESTAURANTS);
+      setIsFromSupabase(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
+
+  const dismissCatalogError = useCallback(() => {
+    setCatalogError(null);
+  }, []);
+
+  // Price adjustment test helper & Dashboard verification helper
+  const updateCatalogItemPrice = useCallback((restaurantId: string, itemId: string, newPrice: number) => {
+    setRestaurants((prev) =>
+      prev.map((r) => {
+        if (r.id !== restaurantId) return r;
+        return {
+          ...r,
+          menuItems: r.menuItems.map((m) => {
+            if (m.id !== itemId) return m;
+            return { ...m, price: newPrice };
+          }),
+        };
+      })
+    );
+  }, []);
+
+  // Automatic Cart Synchronization with live authoritative catalog:
+  // Dynamically recalculates line items and totals whenever prices change or items become sold-out
+  useEffect(() => {
+    setCart((prevCart) => {
+      let changed = false;
+      const nextCart = prevCart.map((ci) => {
+        const liveRestaurant = restaurants.find((r) => r.id === ci.restaurantId);
+        const liveDish = liveRestaurant?.menuItems.find((m) => m.id === ci.menuItem.id);
+        if (!liveDish) return ci;
+
+        const sizeExtra = liveDish.sizes?.find((s) => s.name === ci.selectedSize)?.extraPrice || 0;
+        const addOnsTotal = (ci.selectedAddOns || []).reduce((sum, a) => {
+          const liveAddOn = liveDish.addOns?.find((la) => la.id === a.id);
+          return sum + (liveAddOn ? liveAddOn.price : a.price);
+        }, 0);
+        const singlePrice = liveDish.price + sizeExtra + addOnsTotal;
+        const freshTotal = singlePrice * ci.quantity;
+
+        const isPriceDifferent = ci.menuItem.price !== liveDish.price;
+        const isAvailabilityDifferent = ci.menuItem.isAvailable !== liveDish.isAvailable;
+        const isTotalDifferent = ci.itemTotal !== freshTotal;
+
+        if (isPriceDifferent || isAvailabilityDifferent || isTotalDifferent) {
+          changed = true;
+          return {
+            ...ci,
+            menuItem: liveDish,
+            itemTotal: freshTotal,
+          };
+        }
+        return ci;
+      });
+
+      return changed ? nextCart : prevCart;
+    });
+  }, [restaurants]);
 
   // Food Inspection Modal
   const [inspectingFood, setInspectingFood] = useState<{ item: MenuItem; restaurant: Restaurant } | null>(null);
@@ -2277,6 +2389,13 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         openRestaurantDetail,
         toggleRestaurantOpenStatus,
         toggleMenuItemAvailability,
+        updateCatalogItemPrice,
+        catalogLoading,
+        catalogError,
+        isFromSupabase,
+        isSupabaseConfigured: isSupabaseEnvConfigured,
+        retryFetchCatalog: loadCatalog,
+        dismissCatalogError,
         inspectingFood,
         openFoodModal,
         closeFoodModal,

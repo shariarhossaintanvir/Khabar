@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Plus, Minus, Check, Flame, MessageSquare } from 'lucide-react';
+import { X, Plus, Minus, Check, Flame, MessageSquare, AlertCircle } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
 import { AddOnOption } from '../../data/khabarData';
 import { FoodImage } from '../common/FoodImage';
@@ -57,6 +57,8 @@ export const FoodDetailModal: React.FC = () => {
   if (!inspectingFood) return null;
 
   const { item, restaurant } = inspectingFood;
+  const liveDish = restaurant.menuItems.find((m) => m.id === item.id) || item;
+  const isSoldOut = liveDish.isAvailable === false || item.isAvailable === false;
 
   const toggleSauce = (sauce: string) => {
     setSelectedSauces((prev) =>
@@ -73,8 +75,9 @@ export const FoodDetailModal: React.FC = () => {
   };
 
   const handleAdd = () => {
+    if (isSoldOut) return;
     addToCart(
-      item,
+      liveDish,
       restaurant,
       quantity,
       item.sizes?.length ? selectedSize : undefined,
@@ -197,6 +200,17 @@ export const FoodDetailModal: React.FC = () => {
                   <Flame className="w-3.5 h-3.5 text-amber-700 stroke-[1.75]" />
                   <span>{isBn ? 'ঝাল স্বাদ' : 'Spicy'}</span>
                 </span>
+              )}
+
+              {isSoldOut && (
+                <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2.5 text-rose-800 text-xs font-medium">
+                  <AlertCircle className="w-4 h-4 shrink-0 stroke-[2]" />
+                  <span>
+                    {isBn
+                      ? 'এই পদটি বর্তমানে স্টক শেষ। কিচেনে পুনরায় প্রস্তুত হলে পাওয়া যাবে।'
+                      : 'This item is currently sold out and cannot be ordered right now.'}
+                  </span>
+                </div>
               )}
             </div>
 
@@ -365,7 +379,7 @@ export const FoodDetailModal: React.FC = () => {
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              disabled={quantity <= 1}
+              disabled={isSoldOut || quantity <= 1}
               aria-label={isBn ? 'পরিমাণ কমান' : 'Decrease quantity'}
               className="w-11 h-11 rounded-lg bg-surface-50 text-ink disabled:opacity-40 flex items-center justify-center active:scale-95 transition-transform duration-100"
             >
@@ -377,8 +391,9 @@ export const FoodDetailModal: React.FC = () => {
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.min(50, q + 1))}
+              disabled={isSoldOut || quantity >= 50}
               aria-label={isBn ? 'পরিমাণ বাড়ান' : 'Increase quantity'}
-              className="w-11 h-11 rounded-lg bg-surface-50 text-ink flex items-center justify-center active:scale-95 transition-transform duration-100"
+              className="w-11 h-11 rounded-lg bg-surface-50 text-ink disabled:opacity-40 flex items-center justify-center active:scale-95 transition-transform duration-100"
             >
               <Plus className="w-4 h-4 stroke-[1.75]" />
             </button>
@@ -386,14 +401,19 @@ export const FoodDetailModal: React.FC = () => {
 
           <button
             type="button"
+            disabled={isSoldOut}
             onClick={handleAdd}
-            onPointerDown={() => setIsPressingAdd(true)}
+            onPointerDown={() => !isSoldOut && setIsPressingAdd(true)}
             onPointerUp={() => setIsPressingAdd(false)}
             onPointerCancel={() => setIsPressingAdd(false)}
             onPointerLeave={() => setIsPressingAdd(false)}
-            className="flex-1 min-h-[46px] px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm flex items-center justify-between transition-colors"
+            className={`flex-1 min-h-[46px] px-4 rounded-xl font-medium text-sm flex items-center justify-between transition-colors ${
+              isSoldOut
+                ? 'bg-ink/30 cursor-not-allowed text-white/70'
+                : 'bg-brand-600 hover:bg-brand-700 text-white'
+            }`}
           >
-            <span>{t.addToCartBtn}</span>
+            <span>{isSoldOut ? (isBn ? 'পদটি শেষ' : 'Sold Out') : t.addToCartBtn}</span>
             <span
               className={`tabular-nums font-semibold bg-white/15 px-2.5 py-0.5 rounded-md text-xs sm:text-sm transition-transform duration-100 ${isPressingAdd ? 'scale-x-105 scale-y-95' : ''
                 }`}
