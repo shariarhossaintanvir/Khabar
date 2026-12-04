@@ -54,6 +54,11 @@ export const Header: React.FC = () => {
     query: searchQuery,
     restaurants,
     onSelectDish: ({ item, restaurant }) => openFoodModal(item, restaurant),
+    onSelectOutlet: ({ outlet }) =>
+      navigateTo('restaurant-detail', {
+        restaurantId: outlet.restaurantId,
+        outletSlug: outlet.slug,
+      }),
     onSelectRestaurant: (rest) => openRestaurantDetail(rest.id),
     onSubmitFallback: () => navigateTo('restaurants'),
   });
@@ -281,6 +286,7 @@ export const Header: React.FC = () => {
             activeIndex={headerSearch.activeIndex}
             onHoverIndex={headerSearch.setActiveIndex}
             onSelectDish={headerSearch.handleSelectDish}
+            onSelectOutlet={headerSearch.handleSelectOutlet}
             onSelectRestaurant={headerSearch.handleSelectRestaurant}
             onViewAll={() => {
               headerSearch.setIsOpen(false);

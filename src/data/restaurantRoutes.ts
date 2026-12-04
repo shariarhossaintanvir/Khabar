@@ -1,4 +1,11 @@
-const takeoutOutlet = {
+export interface RestaurantOutlet {
+  restaurantId: string;
+  slug: string;
+  name: string;
+  bengaliName: string;
+}
+
+const takeoutOutlet: RestaurantOutlet = {
   restaurantId: 'takeout',
   slug: 'banani',
   name: 'Banani',
@@ -21,9 +28,9 @@ export function readRestaurantRoute(pathname: string) {
   const match = /^\/restaurants(?:\/([^/]+)(?:\/([^/]+))?)?\/?$/.exec(pathname);
   return match
     ? {
-        restaurantId: safeDecodeSegment(match[1]),
-        outletSlug: safeDecodeSegment(match[2]),
-      }
+      restaurantId: safeDecodeSegment(match[1]),
+      outletSlug: safeDecodeSegment(match[2]),
+    }
     : null;
 }
 

@@ -3,6 +3,7 @@ import { Restaurant } from '../data/khabarData';
 import {
   searchKhabarCatalog,
   DishSearchMatch,
+  OutletSearchMatch,
   CatalogSearchResults,
 } from '../utils/searchCatalog';
 
@@ -10,6 +11,7 @@ interface UseCatalogSearchOptions {
   query: string;
   restaurants: Restaurant[];
   onSelectDish: (match: DishSearchMatch) => void;
+  onSelectOutlet?: (match: OutletSearchMatch) => void;
   onSelectRestaurant: (restaurant: Restaurant) => void;
   onSubmitFallback: () => void;
 }
@@ -18,6 +20,7 @@ export function useCatalogSearch({
   query,
   restaurants,
   onSelectDish,
+  onSelectOutlet,
   onSelectRestaurant,
   onSubmitFallback,
 }: UseCatalogSearchOptions) {
@@ -30,7 +33,8 @@ export function useCatalogSearch({
     [restaurants, query]
   );
 
-  const totalItems = results.dishes.length + results.restaurants.length;
+  const totalItems =
+    results.dishes.length + results.outlets.length + results.restaurants.length;
 
   // Reset active highlight whenever query changes
   useEffect(() => {
@@ -53,8 +57,17 @@ export function useCatalogSearch({
     if (index < 0 || index >= totalItems) return false;
     if (index < results.dishes.length) {
       onSelectDish(results.dishes[index]);
+    } else if (index < results.dishes.length + results.outlets.length) {
+      const outletMatch = results.outlets[index - results.dishes.length];
+      if (onSelectOutlet) {
+        onSelectOutlet(outletMatch);
+      } else {
+        onSelectRestaurant(outletMatch.restaurant);
+      }
     } else {
-      onSelectRestaurant(results.restaurants[index - results.dishes.length]);
+      onSelectRestaurant(
+        results.restaurants[index - results.dishes.length - results.outlets.length]
+      );
     }
     setIsOpen(false);
     setActiveIndex(-1);
@@ -104,6 +117,16 @@ export function useCatalogSearch({
     onSelectDish(match);
   };
 
+  const handleSelectOutlet = (match: OutletSearchMatch) => {
+    setIsOpen(false);
+    setActiveIndex(-1);
+    if (onSelectOutlet) {
+      onSelectOutlet(match);
+    } else {
+      onSelectRestaurant(match.restaurant);
+    }
+  };
+
   const handleSelectRestaurant = (restaurant: Restaurant) => {
     setIsOpen(false);
     setActiveIndex(-1);
@@ -120,6 +143,7 @@ export function useCatalogSearch({
     handleKeyDown,
     handleSubmit,
     handleSelectDish,
+    handleSelectOutlet,
     handleSelectRestaurant,
   };
 }

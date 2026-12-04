@@ -15,7 +15,14 @@ import { useKhabar } from '../../context/KhabarContext';
 import { Restaurant } from '../../data/khabarData';
 import { EmptyState } from '../common/EmptyState';
 import { RestaurantCard } from '../common/RestaurantCard';
+import { FoodImage } from '../common/FoodImage';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
+import {
+  normalizeSearchText,
+  scoreMenuItem,
+  scoreRestaurant,
+} from '../../utils/searchCatalog';
+import { getRestaurantOutlet } from '../../data/restaurantRoutes';
 
 export const RestaurantsView: React.FC = () => {
   const {
@@ -34,6 +41,9 @@ export const RestaurantsView: React.FC = () => {
     freeDeliveryOnly,
     setFreeDeliveryOnly,
     restaurants,
+    openFoodModal,
+    navigateTo,
+    formatBDT,
     language,
     t,
   } = useKhabar();
@@ -60,18 +70,16 @@ export const RestaurantsView: React.FC = () => {
     'Desserts',
   ];
 
+  const normalizedQuery = useMemo(() => normalizeSearchText(searchQuery), [searchQuery]);
+
   const filteredRestaurants = useMemo(() => {
-    return restaurants
-      .filter((rest) => {
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchesName = rest.name.toLowerCase().includes(q) || rest.bengaliName.includes(searchQuery);
-          const matchesCuisine = rest.cuisine.some((c) => c.toLowerCase().includes(q));
-          const matchesItem = rest.menuItems.some(
-            (m) => m.name.toLowerCase().includes(q) || m.bengaliName.includes(searchQuery)
-          );
-          if (!matchesName && !matchesCuisine && !matchesItem) return false;
-        }
+    const withScores = restaurants
+      .map((rest) => ({
+        rest,
+        searchScore: normalizedQuery ? scoreRestaurant(rest, normalizedQuery).restaurantScore : 0,
+      }))
+      .filter(({ rest, searchScore }) => {
+        if (normalizedQuery && searchScore <= 0) return false;
 
         if (selectedCategory !== 'all') {
           const catMap: Record<string, string[]> = {
@@ -104,16 +112,20 @@ export const RestaurantsView: React.FC = () => {
         if (openNowOnly && !rest.isOpen) return false;
 
         return true;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'rating') return b.rating - a.rating;
-        if (sortBy === 'fastest') return parseInt(a.deliveryTime, 10) - parseInt(b.deliveryTime, 10);
-        if (sortBy === 'price-asc') return a.minimumOrder - b.minimumOrder;
-        if (sortBy === 'price-desc') return b.minimumOrder - a.minimumOrder;
-        return 0;
       });
+
+    withScores.sort((a, b) => {
+      if (sortBy === 'rating') return b.rest.rating - a.rest.rating;
+      if (sortBy === 'fastest') return parseInt(a.rest.deliveryTime, 10) - parseInt(b.rest.deliveryTime, 10);
+      if (sortBy === 'price-asc') return a.rest.minimumOrder - b.rest.minimumOrder;
+      if (sortBy === 'price-desc') return b.rest.minimumOrder - a.rest.minimumOrder;
+      if (normalizedQuery) return b.searchScore - a.searchScore;
+      return 0;
+    });
+
+    return withScores.map(({ rest }) => rest);
   }, [
-    searchQuery,
+    normalizedQuery,
     selectedCategory,
     cuisineFilters,
     minRatingFilter,
@@ -125,6 +137,32 @@ export const RestaurantsView: React.FC = () => {
     sortBy,
     restaurants,
   ]);
+
+  const matchingOutlets = useMemo(() => {
+    if (!normalizedQuery) return [];
+    return filteredRestaurants
+      .map((rest) => {
+        const { outlet, outletScore } = scoreRestaurant(rest, normalizedQuery);
+        return outlet && outletScore > 0 ? { restaurant: rest, outlet, score: outletScore } : null;
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      .sort((a, b) => b.score - a.score);
+  }, [filteredRestaurants, normalizedQuery]);
+
+  const matchingDishes = useMemo(() => {
+    if (!normalizedQuery) return [];
+    const list: Array<{ item: Restaurant['menuItems'][number]; restaurant: Restaurant; score: number }> = [];
+    for (const rest of filteredRestaurants) {
+      const outlet = getRestaurantOutlet(rest.id);
+      for (const item of rest.menuItems) {
+        const score = scoreMenuItem(item, normalizedQuery, rest, outlet);
+        if (score > 0) {
+          list.push({ item, restaurant: rest, score });
+        }
+      }
+    }
+    return list.sort((a, b) => b.score - a.score);
+  }, [filteredRestaurants, normalizedQuery]);
 
   const clearAllFilters = () => {
     setSearchQuery('');
@@ -378,7 +416,79 @@ export const RestaurantsView: React.FC = () => {
           </aside>
 
           {/* Restaurant Grid */}
-          <div className="lg:col-span-9">
+          <div className="lg:col-span-9 space-y-6">
+            {normalizedQuery && matchingOutlets.length > 0 && (
+              <section aria-label={isBn ? 'মিলে যাওয়া শাখা' : 'Matching outlets'} className="space-y-3">
+                <h2 className="text-sm font-semibold text-ink">
+                  {isBn ? 'শাখাসমূহ' : 'Matching outlets'} ({matchingOutlets.length})
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {matchingOutlets.map(({ restaurant, outlet }) => (
+                    <button
+                      type="button"
+                      key={`${restaurant.id}-${outlet.slug}`}
+                      onClick={() =>
+                        navigateTo('restaurant-detail', {
+                          restaurantId: restaurant.id,
+                          outletSlug: outlet.slug,
+                        })
+                      }
+                      className="flex items-center gap-3 p-3 rounded-xl border border-ink/10 bg-surface-50 hover:border-brand-600/40 text-left transition-colors"
+                    >
+                      <FoodImage
+                        src={restaurant.logo}
+                        alt={`${isBn ? restaurant.bengaliName : restaurant.name} · ${isBn ? outlet.bengaliName : outlet.name}`}
+                        className="w-12 h-12 rounded-lg object-cover shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-ink truncate">
+                          {isBn ? restaurant.bengaliName : restaurant.name} · {isBn ? outlet.bengaliName : outlet.name}
+                        </p>
+                        <p className="text-xs text-ink-muted truncate">
+                          {restaurant.cuisine.slice(0, 2).join(', ')} · {restaurant.deliveryTime}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {normalizedQuery && matchingDishes.length > 0 && (
+              <section aria-label={isBn ? 'মিলে যাওয়া খাবার' : 'Matching dishes'} className="space-y-3">
+                <h2 className="text-sm font-semibold text-ink">
+                  {isBn ? 'মিলে যাওয়া খাবার' : 'Matching dishes'} ({matchingDishes.length})
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {matchingDishes.map(({ item, restaurant }) => (
+                    <button
+                      type="button"
+                      key={`${restaurant.id}-${item.id}`}
+                      onClick={() => openFoodModal(item, restaurant)}
+                      className="flex items-center gap-3 p-3 rounded-xl border border-ink/10 bg-surface-50 hover:border-brand-600/40 text-left transition-colors"
+                    >
+                      <FoodImage
+                        src={item.image}
+                        alt={isBn ? item.bengaliName : item.name}
+                        className="w-14 h-14 rounded-lg object-cover shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-ink truncate">
+                          {isBn ? item.bengaliName : item.name}
+                        </p>
+                        <p className="text-xs text-ink-muted truncate">
+                          {isBn ? restaurant.bengaliName : restaurant.name}
+                        </p>
+                        <p className="text-xs font-semibold text-brand-700 mt-0.5 tabular-nums">
+                          {formatBDT(item.price)}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {filteredRestaurants.length === 0 ? (
               <EmptyState
                 type="search"

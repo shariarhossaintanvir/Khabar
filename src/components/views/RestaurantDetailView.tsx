@@ -16,6 +16,7 @@ import {
 import { useKhabar } from '../../context/KhabarContext';
 import { MenuItem, Restaurant } from '../../data/khabarData';
 import { getRestaurantOutlet, restaurantPath } from '../../data/restaurantRoutes';
+import { scoreMenuItem } from '../../utils/searchCatalog';
 import { FoodImage } from '../common/FoodImage';
 import { FREE_DELIVERY_THRESHOLD, resolveDeliveryPricing } from '../../security/orderEngine';
 
@@ -76,15 +77,18 @@ function RestaurantMenu({ restaurant, outletSlug }: { restaurant: Restaurant; ou
     }
   };
 
-  const filteredMenuItems = restaurant.menuItems.filter((item) => {
-    const matchesSearch =
-      item.name.toLowerCase().includes(menuSearch.toLowerCase()) ||
-      item.bengaliName.includes(menuSearch) ||
-      item.description.toLowerCase().includes(menuSearch.toLowerCase());
-    const matchesCat =
-      activeCategory === 'All' || item.category.toLowerCase().includes(activeCategory.toLowerCase());
-    return matchesSearch && matchesCat;
-  });
+  const trimmedMenuSearch = menuSearch.trim();
+  const filteredMenuItems = restaurant.menuItems
+    .filter((item) => {
+      const matchesSearch = !trimmedMenuSearch || scoreMenuItem(item, trimmedMenuSearch) >= 28;
+      const matchesCat =
+        activeCategory === 'All' || item.category.toLowerCase().includes(activeCategory.toLowerCase());
+      return matchesSearch && matchesCat;
+    })
+    .sort((a, b) => {
+      if (!trimmedMenuSearch) return 0;
+      return scoreMenuItem(b, trimmedMenuSearch) - scoreMenuItem(a, trimmedMenuSearch);
+    });
 
   const allCategories = ['All', ...restaurant.menuCategories];
 

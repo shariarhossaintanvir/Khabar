@@ -44,6 +44,11 @@ export const HomeView: React.FC = () => {
     query: searchQuery,
     restaurants,
     onSelectDish: ({ item, restaurant }) => openFoodModal(item, restaurant),
+    onSelectOutlet: ({ outlet }) =>
+      navigateTo('restaurant-detail', {
+        restaurantId: outlet.restaurantId,
+        outletSlug: outlet.slug,
+      }),
     onSelectRestaurant: (rest) => openRestaurantDetail(rest.id),
     onSubmitFallback: () => navigateTo('restaurants'),
   });
@@ -156,6 +161,7 @@ export const HomeView: React.FC = () => {
                 activeIndex={heroSearch.activeIndex}
                 onHoverIndex={heroSearch.setActiveIndex}
                 onSelectDish={heroSearch.handleSelectDish}
+                onSelectOutlet={heroSearch.handleSelectOutlet}
                 onSelectRestaurant={heroSearch.handleSelectRestaurant}
                 onViewAll={() => {
                   heroSearch.setIsOpen(false);
