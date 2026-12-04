@@ -32,6 +32,9 @@ import {
 
 export const RestaurantPartnerView: React.FC = () => {
   const {
+    authenticatedUser,
+    setPortalMode,
+    language,
     restaurants,
     activePartnerRestaurantId,
     setActivePartnerRestaurantId,
@@ -58,8 +61,41 @@ export const RestaurantPartnerView: React.FC = () => {
   const [restockTargetId, setRestockTargetId] = useState<string | null>(null);
   const [restockDhakaInput, setRestockDhakaInput] = useState('');
 
+  const isAdmin = authenticatedUser?.role === 'ADMIN';
+  const isAssignedStaff = authenticatedUser?.role === 'RESTAURANT' && Boolean(authenticatedUser.restaurantId);
+  const isAuthorized = isAdmin || isAssignedStaff;
+  const scopedRestaurantId = isAssignedStaff ? authenticatedUser!.restaurantId : activePartnerRestaurantId;
+
   const partnerRestaurant =
-    restaurants.find((r) => r.id === activePartnerRestaurantId) || restaurants[0];
+    restaurants.find((r) => r.id === scopedRestaurantId) || restaurants[0];
+
+  if (!isAuthorized) {
+    const isBn = language === 'bn';
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-surface-warm">
+        <div className="max-w-md w-full bg-surface border border-border rounded-2xl p-6 text-center shadow-sm space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+            <Store className="w-6 h-6" />
+          </div>
+          <h2 className="font-display font-bold text-lg text-ink">
+            {isBn ? 'কিচেন পোর্টালে প্রবেশাধিকার নেই' : 'Kitchen Portal Access Denied'}
+          </h2>
+          <p className="text-sm text-ink-muted">
+            {isBn
+              ? 'এই পোর্টালে প্রবেশের জন্য অনুমোদিত রেস্তোরাঁ স্টাফ অ্যাকাউন্ট দিয়ে সাইন ইন করুন।'
+              : 'Please sign in with an authorized restaurant staff account to access the Kitchen Portal.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setPortalMode('customer')}
+            className="px-5 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-sm font-bold transition-colors"
+          >
+            {isBn ? 'স্টোরফ্রন্টে ফিরে যান' : 'Return to Storefront'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const kitchenOrders = orders.filter((o) => o.restaurantId === partnerRestaurant.id);
   const activeKitchenOrders = kitchenOrders.filter((o) =>
@@ -216,16 +252,18 @@ export const RestaurantPartnerView: React.FC = () => {
       onNavSelect={setActiveNav}
       headerControls={
         <div className="flex items-center gap-2">
-          <select
-            aria-label="Switch partner kitchen"
-            value={partnerRestaurant.id}
-            onChange={(e) => setActivePartnerRestaurantId(e.target.value)}
-            className="hidden sm:block min-h-[38px] px-2.5 rounded-xl border border-border bg-surface-warm text-xs font-semibold text-ink"
-          >
-            {restaurants.slice(0, 5).map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
+          {isAdmin && (
+            <select
+              aria-label="Switch partner kitchen"
+              value={partnerRestaurant.id}
+              onChange={(e) => setActivePartnerRestaurantId(e.target.value)}
+              className="hidden sm:block min-h-[38px] px-2.5 rounded-xl border border-border bg-surface-warm text-xs font-semibold text-ink"
+            >
+              {restaurants.slice(0, 5).map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             onClick={() => toggleRestaurantOpenStatus(partnerRestaurant.id)}

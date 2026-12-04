@@ -33,7 +33,6 @@ import {
 import { TRANSLATIONS, type Language, type TranslationStrings } from '../data/translations';
 
 // Security Engine Imports
-import { authService } from '../security/auth';
 import { orderEngine, resolveDeliveryPricing, type OrderStatus } from '../security/orderEngine';
 import { couponEngine } from '../security/couponEngine';
 import { paymentSecurity } from '../security/paymentSecurity';
@@ -312,13 +311,14 @@ interface KhabarContextType {
   // User Profile & Addresses
   user: UserProfile;
   authenticatedUser: AuthenticatedUser | null;
-  loginUser: (phoneOrEmail: string, name?: string) => void;
   updateUserProfile: (name: string, phone: string) => Promise<{ success: boolean; error?: string }>;
   loginWithPassword: (identifier: string, pass: string) => Promise<{ success: boolean; user?: AuthenticatedUser; error?: string }>;
   loginWithRoleCredentials: (identifier: string, pass: string, targetRole: UserRole) => Promise<{ success: boolean; user?: AuthenticatedUser; error?: string }>;
-  registerCustomer: (name: string, phone: string, pass: string) => Promise<{ success: boolean; user?: AuthenticatedUser; error?: string }>;
-  requestOTP: (identifier: string) => { success: boolean; error?: string; message?: string; otpPreview?: string };
-  verifyOTP: (identifier: string, code: string) => { success: boolean; user?: AuthenticatedUser; error?: string };
+  registerCustomer: (name: string, email: string, phone: string, pass: string) => Promise<{ success: boolean; user?: AuthenticatedUser; error?: string; needsEmailConfirmation?: boolean; message?: string }>;
+  requestPasswordReset: (email: string) => Promise<{ success: boolean; error?: string; message?: string }>;
+  updateRecoveredPassword: (newPassword: string) => Promise<{ success: boolean; error?: string; message?: string }>;
+  authLinkError: string | null;
+  clearAuthLinkError: () => void;
   logoutUser: () => void;
   savedAddresses: SavedAddress[];
   addSavedAddress: (addr: Omit<SavedAddress, 'id'>) => void;
@@ -328,8 +328,8 @@ interface KhabarContextType {
   // Authentication Modal
   isAuthModalOpen: boolean;
   setIsAuthModalOpen: (open: boolean) => void;
-  authMode: 'login' | 'signup' | 'otp';
-  setAuthMode: (mode: 'login' | 'signup' | 'otp') => void;
+  authMode: 'login' | 'signup' | 'reset' | 'update-password';
+  setAuthMode: (mode: 'login' | 'signup' | 'reset' | 'update-password') => void;
 
   // Post-Order Review Modal
   isReviewModalOpen: boolean;
@@ -457,115 +457,19 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setToast(null);
   }, []);
 
-  // Authentication State
-  const [authenticatedUser, setAuthenticatedUser] = useState<AuthenticatedUser | null>(() => {
-    if (isSupabaseConfigured()) {
-      return null;
-    }
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const modeParam = params.get('mode');
-      if (modeParam === 'admin') {
-        return {
-          id: 'user-admin-1',
-          name: 'Operations Admin',
-          email: 'admin@khabar.com',
-          phone: '+8801700000001',
-          role: 'ADMIN',
-        };
-      }
-      if (modeParam === 'partner') {
-        return {
-          id: 'user-partner-1',
-          name: 'Takeout Kitchen Lead',
-          email: 'partner@takeout.com',
-          phone: '+8801700000002',
-          role: 'RESTAURANT',
-          restaurantId: 'takeout',
-        };
-      }
-      if (modeParam === 'rider') {
-        return {
-          id: 'user-rider-1',
-          name: 'Md. Rahim Uddin',
-          email: 'rider@khabar.com',
-          phone: '+8801819223344',
-          role: 'RIDER',
-          riderId: 'rider-1',
-        };
-      }
-    } catch { }
-    return {
-      id: 'user-customer-1',
-      name: 'Tanvir Ahmed',
-      email: 'tanvir@khabar.com',
-      phone: '+8801712345678',
-      role: 'CUSTOMER',
-    };
+  // Authentication State (Strictly resolved from Supabase Auth + DB roles)
+  const [authenticatedUser, setAuthenticatedUser] = useState<AuthenticatedUser | null>(null);
+
+  const [user, setUser] = useState<UserProfile>({
+    name: 'Guest Foodie',
+    email: '',
+    phone: '',
+    role: 'CUSTOMER',
+    isLoggedIn: false,
   });
 
-  const [user, setUser] = useState<UserProfile>(() => {
-    if (isSupabaseConfigured()) {
-      return {
-        name: 'Guest Foodie',
-        email: '',
-        phone: '',
-        role: 'CUSTOMER',
-        isLoggedIn: false,
-      };
-    }
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const modeParam = params.get('mode');
-      if (modeParam === 'admin') {
-        return {
-          name: 'Operations Admin',
-          email: 'admin@khabar.com',
-          phone: '+880 1700-000001',
-          role: 'ADMIN',
-          isLoggedIn: true,
-        };
-      }
-      if (modeParam === 'partner') {
-        return {
-          name: 'Takeout Kitchen Lead',
-          email: 'partner@takeout.com',
-          phone: '+880 1700-000002',
-          role: 'RESTAURANT',
-          isLoggedIn: true,
-        };
-      }
-      if (modeParam === 'rider') {
-        return {
-          name: 'Md. Rahim Uddin',
-          email: 'rider@khabar.com',
-          phone: '+880 1819-223344',
-          role: 'RIDER',
-          isLoggedIn: true,
-        };
-      }
-    } catch { }
-    return {
-      name: 'Tanvir Ahmed',
-      phone: '+880 1712-345678',
-      email: 'tanvir@khabar.com',
-      role: 'CUSTOMER',
-      isLoggedIn: true,
-    };
-  });
-
-  // Portal Mode & Role Gate State
-  const [portalMode, setPortalModeState] = useState<PortalMode>(() => {
-    if (readRestaurantRoute(window.location.pathname)) return 'customer';
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const modeParam = params.get('mode') as PortalMode;
-      if (modeParam && ['customer', 'admin', 'partner', 'rider'].includes(modeParam)) {
-        return modeParam;
-      }
-    } catch { }
-    return 'customer';
-  });
+  // Portal Mode & Role Gate State (Never auto-elevated via URL params)
+  const [portalMode, setPortalModeState] = useState<PortalMode>('customer');
 
   const [roleGateState, setRoleGateState] = useState<{
     isOpen: boolean;
@@ -583,10 +487,8 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       const params = new URLSearchParams(window.location.search);
       const viewParam = params.get('view') as KhabarView;
-      if (viewParam) return viewParam;
-      const modeParam = params.get('mode');
-      if (modeParam && ['admin', 'partner', 'rider'].includes(modeParam)) {
-        return modeParam as KhabarView;
+      if (viewParam && !['admin', 'partner', 'rider'].includes(viewParam)) {
+        return viewParam;
       }
     } catch { }
     return 'home';
@@ -854,7 +756,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>(DEMO_ADDRESSES);
 
   // Active Partner Restaurant Outlet (Strict tenant isolation for RESTAURANT role)
-  const [activePartnerRestaurantId, setActivePartnerRestaurantIdState] = useState<string>('takeout');
+  const [activePartnerRestaurantId, setActivePartnerRestaurantIdState] = useState<string>('');
 
   const setActivePartnerRestaurantId = (id: string) => {
     // If user is RESTAURANT partner, they cannot manage any other outlet
@@ -876,6 +778,9 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         role: 'CUSTOMER',
         isLoggedIn: false,
       });
+      setActivePartnerRestaurantIdState('');
+      setPortalModeState((prev) => (prev === 'customer' ? prev : 'customer'));
+      setCurrentView((prev) => (['admin', 'partner', 'rider'].includes(prev) ? 'home' : prev));
       return null;
     }
 
@@ -920,6 +825,10 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (staffData?.restaurant_id) {
         restId = staffData.restaurant_id;
         setActivePartnerRestaurantIdState(staffData.restaurant_id);
+      } else if (derivedRole === 'ADMIN') {
+        setActivePartnerRestaurantIdState((prev) => prev || 'takeout');
+      } else {
+        setActivePartnerRestaurantIdState('');
       }
 
       const resolvedName = profile?.name || session.user.user_metadata?.name || email.split('@')[0] || 'User';
@@ -952,8 +861,36 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, []);
 
-  // Supabase Auth Session Restoration and Event Listener
+  // Supabase Auth Session Restoration, Recovery & Expired Link Handling
   useEffect(() => {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+      const hashParams = new URLSearchParams(hashStr);
+      const errCode = hashParams.get('error_code') || searchParams.get('error_code');
+      const errDesc = hashParams.get('error_description') || searchParams.get('error_description') || hashParams.get('error') || searchParams.get('error');
+
+      if (errCode || errDesc) {
+        const raw = `${errCode || ''} ${errDesc || ''}`.toLowerCase();
+        const isExpired = raw.includes('expired') || raw.includes('otp_expired');
+        const msg = isExpired
+          ? (language === 'bn'
+            ? 'এই ভেরিফিকেশন বা পাসওয়ার্ড রিসেট লিংকটির মেয়াদ শেষ হয়ে গেছে। অনুগ্রহ করে নতুন লিংক অনুরোধ করুন।'
+            : 'This verification or password reset link has expired. Please request a new one.')
+          : (language === 'bn'
+            ? 'অথেনটিকেশন লিংকটি অবৈধ বা বাতিল করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+            : 'This authentication link is invalid or has already been used. Please try again.');
+        setAuthLinkError(msg);
+        setAuthMode(isExpired ? 'reset' : 'login');
+        setIsAuthModalOpen(true);
+
+        ['error', 'error_code', 'error_description'].forEach((k) => searchParams.delete(k));
+        const nextSearch = searchParams.toString();
+        const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
+        window.history.replaceState(null, '', cleanUrl);
+      }
+    } catch { }
+
     if (!isSupabaseConfigured() || !supabase) {
       return;
     }
@@ -967,18 +904,22 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     });
 
-    // 2. Listen to real-time auth state changes (sign in, sign out, token refresh)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (isMounted) {
-        syncSupabaseUser(session);
+    // 2. Listen to real-time auth state changes (sign in, sign out, recovery, token refresh)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!isMounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthLinkError(null);
+        setAuthMode('update-password');
+        setIsAuthModalOpen(true);
       }
+      syncSupabaseUser(session);
     });
 
     return () => {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [syncSupabaseUser]);
+  }, [syncSupabaseUser, language]);
 
   // Orders State (Seeded with initial demo orders)
   const [orders, setOrders] = useState<OrderRecord[]>([
@@ -1248,7 +1189,9 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Modals
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'otp'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'reset' | 'update-password'>('login');
+  const [authLinkError, setAuthLinkError] = useState<string | null>(null);
+  const clearAuthLinkError = useCallback(() => setAuthLinkError(null), []);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [reviewOrderTarget, setReviewOrderTarget] = useState<OrderRecord | null>(null);
 
@@ -1940,207 +1883,269 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return { success: true };
   };
 
-  const loginUser = (phoneOrEmail: string, name = 'Tanvir Ahmed') => {
-    if (authenticatedUser) {
-      updateUserProfile(name, phoneOrEmail);
-      return;
+  const getAuthUnavailableError = () =>
+    language === 'bn'
+      ? 'অ্যাকাউন্ট সেবা বর্তমানে অনুপলব্ধ। আপনি অতিথি হিসেবে মেনু ও রেস্তোরাঁ ব্রাউজ করতে পারেন।'
+      : 'Account service is currently unavailable. You can continue browsing restaurants and menus as a guest.';
+
+  const formatSupabaseAuthError = (message: string, isPortal = false) => {
+    const lower = message.toLowerCase();
+    if (lower.includes('invalid login credentials') || lower.includes('invalid')) {
+      if (isPortal) {
+        return language === 'bn'
+          ? 'ভুল পোর্টাল ইমেইল বা পাসওয়ার্ড। অনুগ্রহ করে সঠিক তথ্য দিন।'
+          : 'Invalid portal email or password. Access denied.';
+      }
+      return language === 'bn'
+        ? 'ভুল ইমেইল বা পাসওয়ার্ড। অনুগ্রহ করে আবার চেষ্টা করুন।'
+        : 'Invalid email or password. Please verify your credentials.';
     }
-    const updated = {
-      name: sanitizeText(name, 60),
-      phone: phoneOrEmail.includes('@') ? '+880 1712-345678' : phoneOrEmail,
-      email: phoneOrEmail.includes('@') ? phoneOrEmail : 'tanvir.ahmed@example.com',
-      role: 'CUSTOMER' as UserRole,
-      isLoggedIn: true,
-    };
-    setUser(updated);
-    setAuthenticatedUser({
-      id: 'user-customer-1',
-      name: updated.name,
-      email: updated.email,
-      phone: updated.phone,
-      role: 'CUSTOMER',
-    });
-    setIsAuthModalOpen(false);
-    showToast(`Welcome back, ${updated.name}!`);
+    if (lower.includes('email not confirmed')) {
+      return language === 'bn'
+        ? 'আপনার ইমেইল এখনো যাচাই করা হয়নি। ইনবক্সে পাঠানো নিশ্চিতকরণ লিংকটি খুলুন।'
+        : 'Your email is not confirmed yet. Please check your inbox and click the confirmation link.';
+    }
+    if (lower.includes('expired')) {
+      return language === 'bn'
+        ? 'লিংকটির মেয়াদ শেষ হয়ে গেছে। অনুগ্রহ করে নতুন লিংক অনুরোধ করুন।'
+        : 'This link has expired. Please request a new one.';
+    }
+    return message;
   };
 
   const loginWithPassword = async (identifier: string, pass: string) => {
-    if (isSupabaseConfigured() && supabase) {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: identifier.trim(),
-          password: pass,
-        });
-
-        if (error) {
-          const isInvalid = error.message.toLowerCase().includes('invalid login credentials') || error.message.toLowerCase().includes('invalid');
-          const errorMsg = isInvalid
-            ? (language === 'bn' ? 'ভুল ইমেইল বা পাসওয়ার্ড। অনুগ্রহ করে আবার চেষ্টা করুন।' : 'Invalid email or password. Please verify your credentials.')
-            : error.message;
-          return { success: false, error: errorMsg };
-        }
-
-        if (data.session) {
-          const authUser = await syncSupabaseUser(data.session);
-          setIsAuthModalOpen(false);
-          showToast(language === 'bn' ? `স্বাগতম, ${authUser?.name || 'ব্যবহারকারী'}!` : `Welcome back, ${authUser?.name || 'Foodie'}!`);
-          return { success: true, user: authUser || undefined };
-        }
-      } catch (err: any) {
-        return { success: false, error: err?.message || 'Authentication failed' };
-      }
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: getAuthUnavailableError() };
     }
 
-    const result = await authService.loginWithPassword(identifier, pass);
-    if (result.success && result.user) {
-      setAuthenticatedUser(result.user);
-      setUser({
-        name: result.user.name,
-        email: result.user.email,
-        phone: result.user.phone,
-        role: result.user.role,
-        isLoggedIn: true,
+    const email = identifier.trim();
+    if (!email || !email.includes('@')) {
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'অনুগ্রহ করে একটি বৈধ ইমেইল ঠিকানা লিখুন।'
+          : 'Please enter a valid email address.',
+      };
+    }
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password: pass,
       });
-      if (result.user.restaurantId) {
-        setActivePartnerRestaurantIdState(result.user.restaurantId);
+
+      if (error) {
+        return { success: false, error: formatSupabaseAuthError(error.message) };
       }
-      setIsAuthModalOpen(false);
-      showToast(`Welcome back, ${result.user.name}!`);
+
+      if (data.session) {
+        const authUser = await syncSupabaseUser(data.session);
+        setAuthLinkError(null);
+        setIsAuthModalOpen(false);
+        showToast(language === 'bn' ? `স্বাগতম, ${authUser?.name || 'ব্যবহারকারী'}!` : `Welcome back, ${authUser?.name || 'Foodie'}!`);
+        return { success: true, user: authUser || undefined };
+      }
+
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'সাইন ইন সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+          : 'Could not complete sign in. Please try again.',
+      };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Authentication failed' };
     }
-    return result;
   };
 
   const loginWithRoleCredentials = async (identifier: string, pass: string, targetRole: UserRole) => {
-    if (isSupabaseConfigured() && supabase) {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: identifier.trim(),
-          password: pass,
-        });
-
-        if (error) {
-          const isInvalid = error.message.toLowerCase().includes('invalid login credentials') || error.message.toLowerCase().includes('invalid');
-          const errorMsg = isInvalid
-            ? (language === 'bn' ? 'ভুল পোর্টাল ক্রেডেনশিয়াল। অনুগ্রহ করে সঠিক তথ্য দিন।' : 'Invalid portal credentials. Access denied.')
-            : error.message;
-          return { success: false, error: errorMsg };
-        }
-
-        if (data.session) {
-          const authUser = await syncSupabaseUser(data.session);
-          if (!authUser) {
-            return { success: false, error: 'Could not load user profile or permissions.' };
-          }
-
-          if (authUser.role !== targetRole && authUser.role !== 'ADMIN') {
-            return {
-              success: false,
-              error: `Credentials authorized for role ${authUser.role}, but ${targetRole} is required.`,
-            };
-          }
-
-          return { success: true, user: authUser };
-        }
-      } catch (err: any) {
-        return { success: false, error: err?.message || 'Authentication failed' };
-      }
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: getAuthUnavailableError() };
     }
 
-    const result = await authService.loginWithPassword(identifier, pass);
-    if (result.success && result.user) {
-      if (result.user.role !== targetRole && result.user.role !== 'ADMIN') {
-        return {
-          success: false,
-          error: `Credentials authorized for role ${result.user.role}, but ${targetRole} is required.`,
-        };
-      }
-      setAuthenticatedUser(result.user);
-      setUser({
-        name: result.user.name,
-        email: result.user.email,
-        phone: result.user.phone,
-        role: result.user.role,
-        isLoggedIn: true,
+    const email = identifier.trim();
+    if (!email || !email.includes('@')) {
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'অনুগ্রহ করে একটি বৈধ স্টাফ ইমেইল ঠিকানা লিখুন।'
+          : 'Please enter a valid staff email address.',
+      };
+    }
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password: pass,
       });
-      if (result.user.restaurantId) {
-        setActivePartnerRestaurantIdState(result.user.restaurantId);
+
+      if (error) {
+        return { success: false, error: formatSupabaseAuthError(error.message, true) };
       }
+
+      if (data.session) {
+        const authUser = await syncSupabaseUser(data.session);
+        if (!authUser) {
+          return {
+            success: false,
+            error: language === 'bn'
+              ? 'ব্যবহারকারীর প্রোফাইল বা অনুমতি লোড করা যায়নি।'
+              : 'Could not load user profile or permissions.',
+          };
+        }
+
+        if (authUser.role !== targetRole && authUser.role !== 'ADMIN') {
+          return {
+            success: false,
+            error: language === 'bn'
+              ? `এই অ্যাকাউন্টটি ${authUser.role} ভূমিকার জন্য নির্ধারিত, ${targetRole} পোর্টালের জন্য নয়।`
+              : `This account is authorized for ${authUser.role}, not ${targetRole}.`,
+          };
+        }
+
+        if (authUser.role === 'RESTAURANT' && !authUser.restaurantId) {
+          return {
+            success: false,
+            error: language === 'bn'
+              ? 'এই স্টাফ অ্যাকাউন্টের সাথে কোনো রেস্তোরাঁ যুক্ত নেই।'
+              : 'No restaurant outlet is assigned to this staff account.',
+          };
+        }
+
+        return { success: true, user: authUser };
+      }
+
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'পোর্টাল সাইন ইন সম্পন্ন করা যায়নি।'
+          : 'Could not complete portal sign in.',
+      };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Authentication failed' };
     }
-    return result;
   };
 
-  const registerCustomer = async (name: string, phone: string, pass: string) => {
-    if (isSupabaseConfigured() && supabase) {
-      try {
-        const cleanEmail = phone.includes('@') ? phone.trim() : `${phone.replace(/\D/g, '')}@khabar.com`;
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password: pass,
-          options: {
-            data: {
-              name: sanitizeText(name, 60),
-              phone: sanitizeText(phone, 30),
-            },
+  const registerCustomer = async (name: string, email: string, phone: string, pass: string) => {
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: getAuthUnavailableError() };
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'অনুগ্রহ করে একটি বৈধ ইমেইল ঠিকানা লিখুন।'
+          : 'Please enter a valid email address.',
+      };
+    }
+    if (pass.length < 6) {
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+          : 'Password must be at least 6 characters long.',
+      };
+    }
+
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: pass,
+        options: {
+          emailRedirectTo: window.location.origin,
+          data: {
+            name: sanitizeText(name, 60),
+            phone: sanitizeText(phone, 30),
           },
-        });
+        },
+      });
 
-        if (error) {
-          return { success: false, error: error.message };
-        }
-
-        if (data.session) {
-          const authUser = await syncSupabaseUser(data.session);
-          setIsAuthModalOpen(false);
-          showToast(language === 'bn' ? `স্বাগতম, ${name}!` : `Welcome to KHABAR, ${name}!`);
-          return { success: true, user: authUser || undefined };
-        } else {
-          showToast(
-            language === 'bn'
-              ? 'অ্যাকাউন্ট তৈরি হয়েছে! সাইন ইন করুন।'
-              : 'Account created successfully! Please sign in.',
-            'info'
-          );
-          setAuthMode('login');
-          return { success: true };
-        }
-      } catch (err: any) {
-        return { success: false, error: err?.message || 'Registration failed' };
+      if (error) {
+        return { success: false, error: formatSupabaseAuthError(error.message) };
       }
-    }
 
-    const result = await authService.registerCustomer(name, phone, pass);
-    if (result.success && result.user) {
-      setAuthenticatedUser(result.user);
-      setUser({
-        name: result.user.name,
-        email: result.user.email,
-        phone: result.user.phone,
-        role: 'CUSTOMER',
-        isLoggedIn: true,
-      });
-      setIsAuthModalOpen(false);
+      if (data.session) {
+        const authUser = await syncSupabaseUser(data.session);
+        setAuthLinkError(null);
+        setIsAuthModalOpen(false);
+        showToast(language === 'bn' ? `স্বাগতম, ${name}!` : `Welcome to KHABAR, ${name}!`);
+        return { success: true, user: authUser || undefined };
+      }
+
+      const confirmMsg = language === 'bn'
+        ? 'আপনার ইমেইলে একটি নিশ্চিতকরণ লিংক পাঠানো হয়েছে। ইনবক্স যাচাই করে তারপর সাইন ইন করুন।'
+        : 'Confirmation email sent! Please verify your inbox link before signing in.';
+      showToast(confirmMsg, 'info');
+      return { success: true, needsEmailConfirmation: true, message: confirmMsg };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Registration failed' };
     }
-    return result;
   };
 
-  const requestOTP = (identifier: string) => {
-    return authService.requestOTP(identifier);
+  const requestPasswordReset = async (email: string) => {
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: getAuthUnavailableError() };
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'অনুগ্রহ করে একটি বৈধ ইমেইল ঠিকানা লিখুন।'
+          : 'Please enter a valid email address.',
+      };
+    }
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: window.location.origin,
+      });
+
+      if (error) {
+        return { success: false, error: formatSupabaseAuthError(error.message) };
+      }
+
+      const msg = language === 'bn'
+        ? 'পাসওয়ার্ড রিসেট লিংক আপনার ইমেইলে পাঠানো হয়েছে। ইনবক্স দেখুন।'
+        : 'Password reset link sent! Please check your email inbox.';
+      return { success: true, message: msg };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Password reset failed' };
+    }
   };
 
-  const verifyOTP = (identifier: string, code: string) => {
-    const result = authService.verifyOTP(identifier, code);
-    if (result.success && result.user) {
-      setAuthenticatedUser(result.user);
-      setUser({
-        name: result.user.name,
-        email: result.user.email,
-        phone: result.user.phone,
-        role: 'CUSTOMER',
-        isLoggedIn: true,
-      });
-      setIsAuthModalOpen(false);
+  const updateRecoveredPassword = async (newPassword: string) => {
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: getAuthUnavailableError() };
     }
-    return result;
+
+    if (newPassword.length < 6) {
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+          : 'New password must be at least 6 characters long.',
+      };
+    }
+
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        return { success: false, error: formatSupabaseAuthError(error.message) };
+      }
+
+      const msg = language === 'bn'
+        ? 'পাসওয়ার্ড সফলভাবে আপডেট হয়েছে।'
+        : 'Password updated successfully.';
+      showToast(msg);
+      setIsAuthModalOpen(false);
+      setAuthMode('login');
+      return { success: true, message: msg };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to update password' };
+    }
   };
 
   const logoutUser = async () => {
@@ -2150,12 +2155,11 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       } catch (err) {
         console.error('Error signing out of Supabase:', err);
       }
-    } else {
-      authService.logout(authenticatedUser?.token);
     }
     const guest = { name: 'Guest Foodie', phone: '', email: '', role: 'CUSTOMER' as UserRole, isLoggedIn: false };
     setUser(guest);
     setAuthenticatedUser(null);
+    setActivePartnerRestaurantIdState('');
     setPortalModeState('customer');
     setCurrentView('home');
     showToast(language === 'bn' ? 'খাবার থেকে সাইন আউট হয়েছে।' : 'Signed out of KHABAR.');
@@ -2888,13 +2892,14 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isRestaurantFavorited,
         user,
         authenticatedUser,
-        loginUser,
         updateUserProfile,
         loginWithPassword,
         loginWithRoleCredentials,
         registerCustomer,
-        requestOTP,
-        verifyOTP,
+        requestPasswordReset,
+        updateRecoveredPassword,
+        authLinkError,
+        clearAuthLinkError,
         logoutUser,
         savedAddresses,
         addSavedAddress,

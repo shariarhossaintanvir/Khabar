@@ -126,6 +126,7 @@ export function rankTopRestaurants(
  * Never used for default/production customer views.
  */
 export function getExplicitPreviewReviewAggregates(): VerifiedRestaurantReviewAggregate[] {
+  if (!import.meta.env.DEV) return [];
   if (typeof window === 'undefined') return [];
   try {
     const custom = (window as any).__KHABAR_VERIFIED_REVIEWS__;

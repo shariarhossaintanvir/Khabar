@@ -45,6 +45,9 @@ const NEXT_DISPATCH_STATUS: Partial<Record<OrderStatus, { next: OrderStatus; lab
 
 export const AdminDashboardView: React.FC = () => {
   const {
+    authenticatedUser,
+    setPortalMode,
+    language,
     orders,
     updateOrderStatus,
     cancelOrder,
@@ -268,6 +271,34 @@ export const AdminDashboardView: React.FC = () => {
   };
 
   const selectedMenuRestaurant = restaurants.find((r) => r.id === selectedMenuRestId) || restaurants[0];
+
+  if (authenticatedUser?.role !== 'ADMIN') {
+    const isBn = language === 'bn';
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-surface-warm">
+        <div className="max-w-md w-full bg-surface border border-border rounded-2xl p-6 text-center shadow-sm space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+            <ShieldCheck className="w-6 h-6" />
+          </div>
+          <h2 className="font-display font-bold text-lg text-ink">
+            {isBn ? 'অ্যাডমিন কনসোলে প্রবেশাধিকার নেই' : 'Admin Console Access Denied'}
+          </h2>
+          <p className="text-sm text-ink-muted">
+            {isBn
+              ? 'এই পোর্টালে প্রবেশের জন্য অনুমোদিত অ্যাডমিন অ্যাকাউন্ট দিয়ে সাইন ইন করুন।'
+              : 'Please sign in with an authorized administrator account to access the Admin Console.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setPortalMode('customer')}
+            className="px-5 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-sm font-bold transition-colors"
+          >
+            {isBn ? 'স্টোরফ্রন্টে ফিরে যান' : 'Return to Storefront'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <AppShell

@@ -1,10 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { Lock, ShieldCheck, X } from 'lucide-react';
+import {
+  ShieldCheck,
+  Store,
+  Bike,
+  Lock,
+  Mail,
+  X,
+  AlertCircle,
+  ArrowRight,
+  UserCheck,
+} from 'lucide-react';
 import { UserRole } from '../../security/rbac';
 import { useKhabar } from '../../context/KhabarContext';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { isSupabaseConfigured } from '../../lib/supabase';
 
-export interface RoleGateModalProps {
+interface RoleGateModalProps {
   isOpen: boolean;
   targetRole: UserRole;
   onClose: () => void;
@@ -18,41 +28,31 @@ const ROLE_META: Record<
     titleBn: string;
     subtitleEn: string;
     subtitleBn: string;
-    demoEmail: string;
-    demoPassword: string;
   }
 > = {
-  CUSTOMER: {
-    titleEn: 'Customer Account',
-    titleBn: 'গ্রাহক অ্যাকাউন্ট',
-    subtitleEn: 'Sign in with customer demo access',
-    subtitleBn: 'গ্রাহক ডেমো অ্যাকাউন্ট দিয়ে প্রবেশ করুন',
-    demoEmail: 'tanvir@khabar.com',
-    demoPassword: 'Khabar@2026',
-  },
   ADMIN: {
-    titleEn: 'Admin Operations Portal',
-    titleBn: 'অ্যাডমিন অপারেশন পোর্টাল',
-    subtitleEn: 'Platform dispatch, merchants, and finance controls',
-    subtitleBn: 'অর্ডার ডিসপ্যাচ, রেস্তোরাঁ ও পেমেন্ট ব্যবস্থাপনা',
-    demoEmail: 'admin@khabar.com',
-    demoPassword: 'KhabarAdmin@2026',
+    titleEn: 'Operations Admin Console',
+    titleBn: 'অপারেশনস অ্যাডমিন কনসোল',
+    subtitleEn: 'Authorized Khabar Operations personnel only',
+    subtitleBn: 'শুধুমাত্র অনুমোদিত খাবার অপারেশনস টিমের জন্য',
   },
   RESTAURANT: {
-    titleEn: 'Kitchen Partner Portal',
-    titleBn: 'কিচেন পার্টনার পোর্টাল',
-    subtitleEn: 'Live KDS queue, menu availability, and reservations',
-    subtitleBn: 'লাইভ কিচেন অর্ডার কিউ, স্টক ও টেবিল বুকিং',
-    demoEmail: 'partner@takeout.com',
-    demoPassword: 'KhabarPartner@2026',
+    titleEn: 'Restaurant Partner Kitchen',
+    titleBn: 'রেস্তোরাঁ পার্টনার কিচেন',
+    subtitleEn: 'Sign in with your assigned restaurant staff account',
+    subtitleBn: 'আপনার নির্ধারিত রেস্তোরাঁ স্টাফ অ্যাকাউন্ট দিয়ে সাইন ইন করুন',
   },
   RIDER: {
-    titleEn: 'Rider Delivery Portal',
-    titleBn: 'রাইডার ডেলিভারি পোর্টাল',
-    subtitleEn: 'Active pickup & drop-off tasks and OTP handoff',
-    subtitleBn: 'চলমান পিকআপ ও ডেলিভারি টাস্ক এবং ওটিপি ভেরিফিকেশন',
-    demoEmail: 'rider@khabar.com',
-    demoPassword: 'KhabarRider@2026',
+    titleEn: 'Courier & Rider Hub',
+    titleBn: 'কুরিয়ার ও রাইডার হাব',
+    subtitleEn: 'Sign in with your registered Khabar Rider account',
+    subtitleBn: 'আপনার নিবন্ধিত খাবার রাইডার অ্যাকাউন্ট দিয়ে প্রবেশ করুন',
+  },
+  CUSTOMER: {
+    titleEn: 'Customer Sign In',
+    titleBn: 'কাস্টমার সাইন ইন',
+    subtitleEn: 'Sign in to your Khabar account',
+    subtitleBn: 'আপনার খাবার অ্যাকাউন্টে সাইন ইন করুন',
   },
 };
 
@@ -62,19 +62,19 @@ export const RoleGateModal: React.FC<RoleGateModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { loginWithRoleCredentials, language } = useKhabar();
+  const { loginWithRoleCredentials, authenticatedUser, language } = useKhabar();
   const isBn = language === 'bn';
-  const dialogRef = useDialogA11y<HTMLDivElement>(isOpen, onClose);
-
   const meta = ROLE_META[targetRole];
-  const [identifier, setIdentifier] = useState(meta.demoEmail);
+  const supabaseReady = isSupabaseConfigured();
+
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
-      setIdentifier(ROLE_META[targetRole].demoEmail);
+      setIdentifier('');
       setPassword('');
       setErrorMsg(null);
     }
@@ -85,181 +85,150 @@ export const RoleGateModal: React.FC<RoleGateModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (!identifier.trim() || !password) {
-      setErrorMsg(isBn ? 'ইমেইল এবং পাসওয়ার্ড দিন।' : 'Enter portal email and password.');
-      return;
-    }
-
     setIsLoading(true);
-    const res = await loginWithRoleCredentials(identifier.trim(), password, targetRole);
-    setIsLoading(false);
 
-    if (res.success) {
-      onSuccess();
-    } else {
-      setErrorMsg(res.error || (isBn ? 'পোর্টাল যাচাইকরণ ব্যর্থ।' : 'Portal verification failed.'));
+    try {
+      const result = await loginWithRoleCredentials(identifier, password, targetRole);
+      if (result.success) {
+        onSuccess();
+      } else {
+        setErrorMsg(
+          result.error ||
+            (isBn ? 'অবৈধ পোর্টাল ক্রেডেনশিয়াল। অ্যাক্সেস অনুমোদিত নয়।' : 'Invalid portal credentials. Access denied.')
+        );
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
+  const RoleIcon =
+    targetRole === 'ADMIN'
+      ? ShieldCheck
+      : targetRole === 'RESTAURANT'
+      ? Store
+      : targetRole === 'RIDER'
+      ? Bike
+      : UserCheck;
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/45"
-      onClick={onClose}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="role-gate-title"
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-surface-50 border border-border shadow-floating overflow-hidden focus:outline-none"
-      >
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-brand-700" />
-            </span>
-            <div className="min-w-0">
-              <h2 id="role-gate-title" className="text-base font-bold text-ink truncate">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 backdrop-blur-sm animate-fade-in">
+      <div className="bg-surface w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-border">
+        {/* Header */}
+        <div className="relative p-6 bg-slate-900 text-white">
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+            aria-label="Close security gate"
+          >
+            <X className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-brand-600/20 border border-brand-500/40 flex items-center justify-center text-brand-400">
+              <RoleIcon className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-brand-400 mb-0.5">
+                {isBn ? 'রোল-ভিত্তিক প্রবেশাধিকার' : 'Role-Based Access Gate'}
+              </div>
+              <h2 className="font-display font-extrabold text-lg leading-tight">
                 {isBn ? meta.titleBn : meta.titleEn}
               </h2>
-              <p className="text-xs text-ink-muted truncate">
+              <p className="text-xs text-slate-300 mt-0.5">
                 {isBn ? meta.subtitleBn : meta.subtitleEn}
               </p>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={isBn ? 'বন্ধ করুন' : 'Close portal gate'}
-            className="w-11 h-11 rounded-xl border border-border flex items-center justify-center text-ink-muted hover:text-ink shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4" noValidate>
-          {targetRole === 'RESTAURANT' ? (
-            <div className="space-y-2">
-              <div className="rounded-xl border border-border bg-surface-warm p-3 flex items-center justify-between gap-3">
-                <div className="min-w-0 text-xs">
-                  <p className="font-semibold text-ink">Takeout Kitchen Lead</p>
-                  <p className="font-mono text-ink-muted truncate mt-0.5">partner@takeout.com · KhabarPartner@2026</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIdentifier('partner@takeout.com');
-                    setPassword('KhabarPartner@2026');
-                    setErrorMsg(null);
-                  }}
-                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-50 border border-border text-xs font-semibold text-brand-700 hover:border-brand-600 shrink-0"
-                >
-                  {isBn ? 'টেকআউট' : 'Takeout'}
-                </button>
-              </div>
-              <div className="rounded-xl border border-border bg-surface-warm p-3 flex items-center justify-between gap-3">
-                <div className="min-w-0 text-xs">
-                  <p className="font-semibold text-ink">Kacchi Bhai Kitchen Lead</p>
-                  <p className="font-mono text-ink-muted truncate mt-0.5">partner@kacchibhai.com · KhabarPartner@2026</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIdentifier('partner@kacchibhai.com');
-                    setPassword('KhabarPartner@2026');
-                    setErrorMsg(null);
-                  }}
-                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-50 border border-border text-xs font-semibold text-brand-700 hover:border-brand-600 shrink-0"
-                >
-                  {isBn ? 'কাচ্চি ভাই' : 'Kacchi Bhai'}
-                </button>
-              </div>
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {!supabaseReady && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                {isBn
+                  ? 'অ্যাকাউন্ট সেবা বর্তমানে অনুপলব্ধ। স্টাফ ও অ্যাডমিন পোর্টাল সাইন ইন করা যাচ্ছে না।'
+                  : 'Account service is currently unavailable. Staff and admin portal sign-in is disabled.'}
+              </span>
             </div>
-          ) : (
-            <div className="rounded-xl border border-border bg-surface-warm p-3 flex items-center justify-between gap-3">
-              <div className="min-w-0 text-xs">
-                <p className="font-semibold text-ink">
-                  {isBn ? 'ডেমো পোর্টাল অ্যাক্সেস' : 'Demo portal credentials'}
-                </p>
-                <p className="font-mono text-ink-muted truncate mt-0.5">
-                  {meta.demoEmail} · {meta.demoPassword}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIdentifier(meta.demoEmail);
-                  setPassword(meta.demoPassword);
-                  setErrorMsg(null);
-                }}
-                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-surface-50 border border-border text-xs font-semibold text-brand-700 hover:border-brand-600 shrink-0"
-              >
-                {isBn ? 'বসান' : 'Fill demo'}
-              </button>
+          )}
+
+          {authenticatedUser && authenticatedUser.role !== targetRole && authenticatedUser.role !== 'ADMIN' && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                {isBn
+                  ? `আপনি বর্তমানে ${authenticatedUser.role} হিসেবে সাইন ইন আছেন। এই পোর্টালে প্রবেশ করতে ${targetRole} অ্যাকাউন্ট দিয়ে সাইন ইন করুন।`
+                  : `You are currently signed in as ${authenticatedUser.role}. Sign in with ${targetRole} credentials to switch portals.`}
+              </span>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
             </div>
           )}
 
           <div>
-            <label htmlFor="gate-email" className="block text-xs font-semibold text-ink mb-1.5">
-              {isBn ? 'পোর্টাল ইমেইল' : 'Portal email'}
-            </label>
-            <input
-              id="gate-email"
-              type="email"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 rounded-xl border border-border bg-surface-warm text-sm text-ink focus:outline-none focus:border-brand-600"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="gate-password" className="block text-xs font-semibold text-ink mb-1.5">
-              {isBn ? 'পাসওয়ার্ড' : 'Password'}
+            <label className="block text-xs font-bold text-ink mb-1.5">
+              {isBn ? 'অনুমোদিত স্টাফ ইমেইল' : 'Authorized Staff Email'}
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                id="gate-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-border bg-surface-warm text-sm text-ink focus:outline-none focus:border-brand-600"
+                type="email"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="staff@restaurant.com"
+                autoComplete="email"
+                className="w-full pl-10 pr-4 py-2.5 bg-surface-warm border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/30 focus:border-brand-600"
+                required
               />
             </div>
           </div>
 
-          {errorMsg && (
-            <p role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
-              {errorMsg}
-            </p>
-          )}
+          <div>
+            <label className="block text-xs font-bold text-ink mb-1.5">
+              {isBn ? 'পাসওয়ার্ড' : 'Password'}
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                autoComplete="current-password"
+                className="w-full pl-10 pr-4 py-2.5 bg-surface-warm border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/30 focus:border-brand-600"
+                required
+              />
+            </div>
+          </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[42px] px-4 py-2 rounded-xl border border-border text-sm font-semibold text-ink"
-            >
-              {isBn ? 'বাতিল' : 'Cancel'}
-            </button>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="min-h-[42px] px-5 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition-colors disabled:opacity-60"
-            >
+          <button
+            type="submit"
+            disabled={isLoading || !supabaseReady}
+            className="w-full py-3 bg-brand-700 hover:bg-brand-800 text-white font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <span>
               {isLoading
                 ? isBn
-                  ? 'যাচাই হচ্ছে...'
-                  : 'Verifying...'
+                  ? 'যাচাই করা হচ্ছে...'
+                  : 'Verifying Role...'
                 : isBn
-                  ? 'পোর্টালে প্রবেশ করুন'
-                  : 'Enter portal'}
-            </button>
-          </div>
+                ? 'যাচাই করে প্রবেশ করুন'
+                : `Verify & Enter ${targetRole} Portal`}
+            </span>
+            {!isLoading && <ArrowRight className="w-4 h-4" />}
+          </button>
         </form>
       </div>
     </div>

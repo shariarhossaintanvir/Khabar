@@ -24,7 +24,6 @@ export const ProfileView: React.FC = () => {
   const {
     user,
     authenticatedUser,
-    loginUser,
     updateUserProfile,
     logoutUser,
     setIsAuthModalOpen,
