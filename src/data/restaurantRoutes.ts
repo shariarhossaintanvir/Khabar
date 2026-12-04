@@ -8,12 +8,21 @@ const takeoutOutlet = {
 export const getRestaurantOutlet = (restaurantId: string) =>
   restaurantId === takeoutOutlet.restaurantId ? takeoutOutlet : undefined;
 
+function safeDecodeSegment(segment?: string) {
+  if (!segment) return undefined;
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 export function readRestaurantRoute(pathname: string) {
   const match = /^\/restaurants(?:\/([^/]+)(?:\/([^/]+))?)?\/?$/.exec(pathname);
   return match
     ? {
-        restaurantId: match[1] ? decodeURIComponent(match[1]) : undefined,
-        outletSlug: match[2] ? decodeURIComponent(match[2]) : undefined,
+        restaurantId: safeDecodeSegment(match[1]),
+        outletSlug: safeDecodeSegment(match[2]),
       }
     : null;
 }
