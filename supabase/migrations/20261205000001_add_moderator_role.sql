@@ -134,7 +134,7 @@ BEGIN
 
   INSERT INTO public.user_roles (user_id, role)
   VALUES (v_target_id, 'MODERATOR')
-  ON CONFLICT (user_id, role) DO NOTHING;
+  ON CONFLICT ON CONSTRAINT user_roles_user_id_role_key DO NOTHING;
 
   RETURN QUERY SELECT v_target_id, v_email, v_name, 'MODERATOR'::TEXT;
 END;
