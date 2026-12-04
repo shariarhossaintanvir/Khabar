@@ -1,3 +1,4 @@
+import { readRestaurantRoute, restaurantPath } from '../data/restaurantRoutes';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type {
   LocationItem,
@@ -203,7 +204,7 @@ interface KhabarContextType {
 
   // Navigation
   currentView: KhabarView;
-  navigateTo: (view: KhabarView, params?: { restaurantId?: string; categoryId?: string; orderId?: string }) => void;
+  navigateTo: (view: KhabarView, params?: { restaurantId?: string; categoryId?: string; orderId?: string; outletSlug?: string }) => void;
 
   // Location
   selectedLocation: LocationItem;
@@ -230,6 +231,7 @@ interface KhabarContextType {
   // Restaurant Detail & Live Management
   restaurants: Restaurant[];
   activeRestaurant: Restaurant | null;
+  restaurantRoute: ReturnType<typeof readRestaurantRoute>;
   openRestaurantDetail: (restaurantId: string) => void;
   toggleRestaurantOpenStatus: (restaurantId: string) => void;
   toggleMenuItemAvailability: (restaurantId: string, itemId: string) => void;
@@ -542,6 +544,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Portal Mode & Role Gate State
   const [portalMode, setPortalModeState] = useState<PortalMode>(() => {
+    if (readRestaurantRoute(window.location.pathname)) return 'customer';
     try {
       const params = new URLSearchParams(window.location.search);
       const modeParam = params.get('mode') as PortalMode;
@@ -562,7 +565,9 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   });
 
   // Navigation
+  const [restaurantRoute, setRestaurantRoute] = useState(() => readRestaurantRoute(window.location.pathname));
   const [currentView, setCurrentView] = useState<KhabarView>(() => {
+    if (restaurantRoute) return restaurantRoute.restaurantId ? 'restaurant-detail' : 'restaurants';
     try {
       const params = new URLSearchParams(window.location.search);
       const viewParam = params.get('view') as KhabarView;
@@ -574,6 +579,26 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch { }
     return 'home';
   });
+
+  useEffect(() => {
+    const restoreRestaurantRoute = (event: PopStateEvent) => {
+      const route = readRestaurantRoute(window.location.pathname);
+      setRestaurantRoute(route);
+      if (route || event.state?.khabarCustomerView) {
+        setPortalModeState('customer');
+        setCurrentView(route ? (route.restaurantId ? 'restaurant-detail' : 'restaurants') : event.state.khabarCustomerView);
+      }
+    };
+    window.addEventListener('popstate', restoreRestaurantRoute);
+    return () => window.removeEventListener('popstate', restoreRestaurantRoute);
+  }, []);
+
+  useEffect(() => {
+    if (restaurantRoute && currentView !== 'restaurant-detail' && currentView !== 'restaurants') {
+      window.history.replaceState(null, '', '/');
+      setRestaurantRoute(null);
+    }
+  }, [currentView, restaurantRoute]);
 
   // Role Gate Enforcement on Portal Switch
   const setPortalMode = (mode: PortalMode) => {
@@ -1194,7 +1219,17 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   // Navigation
-  const navigateTo = (view: KhabarView, params?: { restaurantId?: string; categoryId?: string; orderId?: string }) => {
+  const navigateTo = (view: KhabarView, params?: { restaurantId?: string; categoryId?: string; orderId?: string; outletSlug?: string }) => {
+    const path = view === 'restaurants'
+      ? restaurantPath()
+      : view === 'restaurant-detail' && params?.restaurantId
+        ? restaurantPath(params.restaurantId, params.outletSlug)
+        : restaurantRoute ? '/' : null;
+    if (path && path !== window.location.pathname) {
+      window.history.replaceState({ ...window.history.state, khabarCustomerView: currentView }, '', window.location.href);
+      window.history.pushState({ khabarCustomerView: view }, '', path);
+      setRestaurantRoute(readRestaurantRoute(path));
+    }
     if (params?.restaurantId) {
       const found = restaurants.find((r) => r.id === params.restaurantId);
       if (found) setActiveRestaurant(found);
@@ -1224,8 +1259,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const openRestaurantDetail = (restaurantId: string) => {
     const found = restaurants.find((r) => r.id === restaurantId);
     if (found) {
-      setActiveRestaurant(found);
-      navigateTo('restaurant-detail');
+      navigateTo('restaurant-detail', { restaurantId });
     }
   };
 
@@ -2711,6 +2745,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setBudgetFilter,
         restaurants,
         activeRestaurant,
+        restaurantRoute,
         openRestaurantDetail,
         toggleRestaurantOpenStatus,
         toggleMenuItemAvailability,

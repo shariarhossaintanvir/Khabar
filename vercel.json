@@ -1,4 +1,5 @@
 {
+  "rewrites": [{ "source": "/restaurants/:path*", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

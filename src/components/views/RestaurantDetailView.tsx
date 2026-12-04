@@ -14,20 +14,46 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { useKhabar } from '../../context/KhabarContext';
-import { MenuItem, RESTAURANTS } from '../../data/khabarData';
+import { MenuItem, Restaurant } from '../../data/khabarData';
+import { getRestaurantOutlet, restaurantPath } from '../../data/restaurantRoutes';
 import { FoodImage } from '../common/FoodImage';
 import { FREE_DELIVERY_THRESHOLD, resolveDeliveryPricing } from '../../security/orderEngine';
 
 export const RestaurantDetailView: React.FC = () => {
+  const { restaurantRoute, restaurants, activeRestaurant, catalogLoading, language, navigateTo } = useKhabar();
+  const isBn = language === 'bn';
+  const restaurant = restaurantRoute?.restaurantId
+    ? restaurants.find(({ id }) => id === restaurantRoute.restaurantId)
+    : activeRestaurant;
+  const outlet = restaurant && getRestaurantOutlet(restaurant.id);
+  const outletSlug = restaurantRoute?.outletSlug;
+
+  if (!restaurant || (outletSlug && outlet?.slug !== outletSlug)) {
+    return (
+      <section className="mx-auto max-w-7xl px-4 py-12">
+        <h1 className="text-xl font-semibold">
+          {catalogLoading ? (isBn ? 'মেনু লোড হচ্ছে' : 'Loading menu') : (isBn ? 'রেস্তোরাঁ বা শাখা পাওয়া যায়নি' : 'Restaurant or outlet not found')}
+        </h1>
+        {!catalogLoading && (
+          <button type="button" className="mt-4 underline" onClick={() => navigateTo('restaurants')}>
+            {isBn ? 'রেস্তোরাঁ দেখুন' : 'Browse restaurants'}
+          </button>
+        )}
+      </section>
+    );
+  }
+
+  return <RestaurantMenu key={`${restaurant.id}/${outletSlug ?? ''}`} restaurant={restaurant} outletSlug={outletSlug} />;
+};
+
+function RestaurantMenu({ restaurant, outletSlug }: { restaurant: Restaurant; outletSlug?: string }) {
   const {
-    activeRestaurant,
     openFoodModal,
     toggleFavoriteRestaurant,
     isRestaurantFavorited,
     formatBDT,
     showToast,
     navigateTo,
-    restaurants,
     selectedLocation,
     language,
     t,
@@ -36,13 +62,18 @@ export const RestaurantDetailView: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [menuSearch, setMenuSearch] = useState('');
 
-  const restaurant = activeRestaurant || restaurants[0] || RESTAURANTS[0];
+  const outlet = getRestaurantOutlet(restaurant.id);
   const isFav = isRestaurantFavorited(restaurant.id);
   const isBn = language === 'bn';
 
-  const handleShare = () => {
-    navigator.clipboard?.writeText(window.location.href);
-    showToast(isBn ? 'রেস্তোরাঁর লিংক কপি হয়েছে' : 'Restaurant link copied');
+  const handleShare = async () => {
+    const url = new URL(restaurantPath(restaurant.id, outletSlug), window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(isBn ? 'লিংক কপি হয়েছে' : 'Link copied');
+    } catch {
+      showToast(isBn ? 'লিংক কপি করা যায়নি' : 'Could not copy link');
+    }
   };
 
   const filteredMenuItems = restaurant.menuItems.filter((item) => {
@@ -74,7 +105,7 @@ export const RestaurantDetailView: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => navigateTo('restaurants')}
+              onClick={() => outletSlug ? navigateTo('restaurant-detail', { restaurantId: restaurant.id }) : navigateTo('restaurants')}
               className="absolute top-3.5 left-3.5 z-10 inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-surface-50/95 text-xs font-medium text-ink hover:bg-white border border-ink/10 transition-colors"
             >
               <ArrowLeft className="w-4 h-4 stroke-[1.75]" />
@@ -120,6 +151,7 @@ export const RestaurantDetailView: React.FC = () => {
                     }`}
                 >
                   {isBn ? restaurant.bengaliName : restaurant.name}
+                  {outletSlug && outlet && ` · ${isBn ? outlet.bengaliName : outlet.name}`}
                 </h1>
                 <span
                   lang={isBn ? 'en' : 'bn'}
@@ -212,6 +244,27 @@ export const RestaurantDetailView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {outlet && (
+        <nav aria-label={isBn ? 'রেস্তোরাঁর শাখা' : 'Restaurant outlets'} className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
+          {outletSlug ? (
+            <p className="text-sm text-ink-muted">{restaurant.openingHours}</p>
+          ) : (
+            <a
+              href={restaurantPath(restaurant.id, outlet.slug)}
+              className="inline-flex items-center gap-2 rounded-lg border border-ink/10 bg-surface-50 px-3 py-2 text-sm font-medium"
+              onClick={(event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                navigateTo('restaurant-detail', { restaurantId: restaurant.id, outletSlug: outlet.slug });
+              }}
+            >
+              <MapPin className="h-4 w-4" />
+              {isBn ? `${outlet.bengaliName} শাখা` : `${outlet.name} outlet`}
+            </a>
+          )}
+        </nav>
+      )}
 
       {/* 2. STICKY CATEGORY NAV & MENU SEARCH (Offset cleanly below 97px two-row Header) */}
       <div className="sticky top-[97px] z-30 bg-surface-50/95 backdrop-blur-sm border-b border-ink/10">
@@ -425,4 +478,4 @@ export const RestaurantDetailView: React.FC = () => {
       </div>
     </div>
   );
-};
+}
