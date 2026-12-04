@@ -235,6 +235,12 @@ interface KhabarContextType {
   openRestaurantDetail: (restaurantId: string) => void;
   toggleRestaurantOpenStatus: (restaurantId: string) => void;
   toggleMenuItemAvailability: (restaurantId: string, itemId: string) => void;
+  setMenuItemAvailability: (
+    restaurantId: string,
+    itemId: string,
+    isAvailable: boolean,
+    restockAt?: string | null
+  ) => Promise<void>;
   updateCatalogItemPrice: (restaurantId: string, itemId: string, newPrice: number) => void;
 
   // Catalog Database State (Supabase Phase 1)
@@ -675,7 +681,8 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [isFromSupabase, setIsFromSupabase] = useState<boolean>(false);
 
-  const loadCatalog = useCallback(async () => {
+  const loadCatalog = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = Boolean(options?.silent);
     if (!isSupabaseConfigured()) {
       setRestaurants(RESTAURANTS);
       setCatalogLoading(false);
@@ -684,8 +691,10 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
-    setCatalogLoading(true);
-    setCatalogError(null);
+    if (!silent) {
+      setCatalogLoading(true);
+      setCatalogError(null);
+    }
     try {
       const res = await fetchKhabarCatalog();
       if (res.isFromSupabase && res.restaurants.length > 0) {
@@ -695,22 +704,76 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           if (!prev) return res.restaurants[0] || null;
           return res.restaurants.find((r) => r.id === prev.id) || res.restaurants[0] || null;
         });
-      } else {
+      } else if (!silent) {
         setRestaurants(RESTAURANTS);
         setIsFromSupabase(false);
       }
-      setCatalogLoading(false);
+      if (!silent) {
+        setCatalogLoading(false);
+      }
     } catch (err: any) {
-      console.warn('[CatalogService] Failed to load remote catalog, falling back to demo catalog:', err);
-      setCatalogLoading(false);
-      setCatalogError(err?.message || 'Database connection failure');
-      setRestaurants(RESTAURANTS);
-      setIsFromSupabase(false);
+      if (!silent) {
+        console.warn('[CatalogService] Failed to load remote catalog, falling back to demo catalog:', err);
+        setCatalogLoading(false);
+        setCatalogError(err?.message || 'Database connection failure');
+        setRestaurants(RESTAURANTS);
+        setIsFromSupabase(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     loadCatalog();
+  }, [loadCatalog]);
+
+  // Live catalog synchronization for open customer pages without manual refresh:
+  // Combines Supabase Realtime postgres_changes, bounded visible-tab polling, and visibilitychange refetch.
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !supabase) return;
+
+    let isMounted = true;
+    const safeSilentRefresh = () => {
+      if (isMounted) {
+        loadCatalog({ silent: true });
+      }
+    };
+
+    const channel = supabase
+      .channel('khabar-live-catalog')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'menu_items' },
+        safeSilentRefresh
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'restaurants' },
+        safeSilentRefresh
+      )
+      .subscribe();
+
+    const pollInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        safeSilentRefresh();
+      }
+    }, 4000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        safeSilentRefresh();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', safeSilentRefresh);
+
+    return () => {
+      isMounted = false;
+      window.clearInterval(pollInterval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', safeSilentRefresh);
+      supabase?.removeChannel(channel);
+    };
   }, [loadCatalog]);
 
   const dismissCatalogError = useCallback(() => {
@@ -2394,19 +2457,24 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     showToast('Restaurant operating hours updated.');
   };
 
-  const toggleMenuItemAvailability = async (restaurantId: string, itemId: string) => {
+  const setMenuItemAvailability = async (
+    restaurantId: string,
+    itemId: string,
+    isAvailable: boolean,
+    restockAt?: string | null
+  ) => {
     if (!assertCanManageRestaurant(authenticatedUser, restaurantId)) {
       showToast('Unauthorized: You do not have permission to modify this menu item.', 'error');
       return;
     }
 
-    const currentItem = restaurants
-      .find((r) => r.id === restaurantId)
-      ?.menuItems.find((item) => item.id === itemId);
-    const nextAvailable = currentItem ? currentItem.isAvailable === false : false;
+    const nextRestockAt = isAvailable ? null : restockAt ?? null;
 
     if (isSupabaseConfigured() && supabase) {
-      const res = await updateMenuItemInDatabase(itemId, restaurantId, { isAvailable: nextAvailable });
+      const res = await updateMenuItemInDatabase(itemId, restaurantId, {
+        isAvailable,
+        restockAt: nextRestockAt,
+      });
       if (!res.success) {
         showToast(res.error || 'Failed to update stock status in database.', 'error');
         return;
@@ -2419,12 +2487,28 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return {
           ...r,
           menuItems: r.menuItems.map((item) =>
-            item.id === itemId ? { ...item, isAvailable: nextAvailable } : item
+            item.id === itemId
+              ? { ...item, isAvailable, restockAt: nextRestockAt }
+              : item
           ),
         };
       })
     );
-    showToast('Menu item stock status updated.');
+    showToast(
+      isAvailable
+        ? 'Dish marked back in stock.'
+        : nextRestockAt
+          ? 'Dish marked sold out with restock estimate.'
+          : 'Dish marked sold out.'
+    );
+  };
+
+  const toggleMenuItemAvailability = async (restaurantId: string, itemId: string) => {
+    const currentItem = restaurants
+      .find((r) => r.id === restaurantId)
+      ?.menuItems.find((item) => item.id === itemId);
+    const nextAvailable = currentItem ? currentItem.isAvailable === false : false;
+    await setMenuItemAvailability(restaurantId, itemId, nextAvailable, null);
   };
 
   const addMenuItem = async (restaurantId: string, itemData: Omit<MenuItem, 'id'>) => {
@@ -2749,6 +2833,7 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         openRestaurantDetail,
         toggleRestaurantOpenStatus,
         toggleMenuItemAvailability,
+        setMenuItemAvailability,
         updateCatalogItemPrice,
         catalogLoading,
         catalogError,

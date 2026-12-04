@@ -4,9 +4,10 @@ import { useKhabar } from '../../context/KhabarContext';
 import { AddOnOption } from '../../data/khabarData';
 import { FoodImage } from '../common/FoodImage';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { getRestockDisplayState, useNowTick } from '../../utils/restockTiming';
 
 export const FoodDetailModal: React.FC = () => {
-  const { inspectingFood, closeFoodModal, addToCart, formatBDT, language, t } = useKhabar();
+  const { inspectingFood, closeFoodModal, addToCart, formatBDT, language, t, restaurants } = useKhabar();
 
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState<string>('Regular');
@@ -20,6 +21,17 @@ export const FoodDetailModal: React.FC = () => {
 
   const dialogRef = useDialogA11y(!!inspectingFood, closeFoodModal);
   const isBn = language === 'bn';
+
+  const liveRestaurantForTick = inspectingFood
+    ? restaurants.find((r) => r.id === inspectingFood.restaurant.id) || inspectingFood.restaurant
+    : null;
+  const liveDishForTick = inspectingFood && liveRestaurantForTick
+    ? liveRestaurantForTick.menuItems.find((m) => m.id === inspectingFood.item.id) || inspectingFood.item
+    : null;
+  const hasActiveRestockCountdown = Boolean(
+    liveDishForTick && liveDishForTick.isAvailable === false && liveDishForTick.restockAt
+  );
+  const nowMs = useNowTick(hasActiveRestockCountdown);
 
   useEffect(() => {
     if (inspectingFood) {
@@ -57,8 +69,10 @@ export const FoodDetailModal: React.FC = () => {
   if (!inspectingFood) return null;
 
   const { item, restaurant } = inspectingFood;
-  const liveDish = restaurant.menuItems.find((m) => m.id === item.id) || item;
-  const isSoldOut = liveDish.isAvailable === false || item.isAvailable === false;
+  const liveRestaurant = restaurants.find((r) => r.id === restaurant.id) || restaurant;
+  const liveDish = liveRestaurant.menuItems.find((m) => m.id === item.id) || item;
+  const isSoldOut = liveDish.isAvailable === false;
+  const restockState = getRestockDisplayState(liveDish, nowMs, language);
 
   const toggleSauce = (sauce: string) => {
     setSelectedSauces((prev) =>
@@ -203,13 +217,21 @@ export const FoodDetailModal: React.FC = () => {
               )}
 
               {isSoldOut && (
-                <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2.5 text-rose-800 text-xs font-medium">
-                  <AlertCircle className="w-4 h-4 shrink-0 stroke-[2]" />
-                  <span>
-                    {isBn
-                      ? 'এই পদটি বর্তমানে স্টক শেষ। কিচেনে পুনরায় প্রস্তুত হলে পাওয়া যাবে।'
-                      : 'This item is currently sold out and cannot be ordered right now.'}
-                  </span>
+                <div
+                  data-testid="food-modal-restock-banner"
+                  className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800 text-xs font-medium"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 stroke-[2] mt-0.5" />
+                  <div className="space-y-0.5">
+                    <span className="block font-semibold">
+                      {isBn
+                        ? 'এই পদটি বর্তমানে স্টক শেষ।'
+                        : 'This item is currently sold out and cannot be ordered right now.'}
+                    </span>
+                    <span className="block text-rose-700" data-testid="food-modal-restock-status">
+                      {restockState.label}
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
@@ -408,8 +430,8 @@ export const FoodDetailModal: React.FC = () => {
             onPointerCancel={() => setIsPressingAdd(false)}
             onPointerLeave={() => setIsPressingAdd(false)}
             className={`flex-1 min-h-[46px] px-4 rounded-xl font-medium text-sm flex items-center justify-between transition-colors ${isSoldOut
-                ? 'bg-ink/30 cursor-not-allowed text-white/70'
-                : 'bg-brand-600 hover:bg-brand-700 text-white'
+              ? 'bg-ink/30 cursor-not-allowed text-white/70'
+              : 'bg-brand-600 hover:bg-brand-700 text-white'
               }`}
           >
             <span>{isSoldOut ? (isBn ? 'পদটি শেষ' : 'Sold Out') : t.addToCartBtn}</span>

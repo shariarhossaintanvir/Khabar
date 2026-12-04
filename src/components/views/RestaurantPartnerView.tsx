@@ -24,6 +24,11 @@ import { StatusBadge } from '../shared/StatusBadge';
 import { ConfirmationDialog } from '../shared/ConfirmationDialog';
 import { AddFoodModal } from '../admin/AdminModals';
 import { OrderDetailsModal, ReplyReviewModal } from '../partner/PartnerModals';
+import {
+  dhakaLocalInputToUtcIso,
+  getRestockDisplayState,
+  utcIsoToDhakaInput,
+} from '../../utils/restockTiming';
 
 export const RestaurantPartnerView: React.FC = () => {
   const {
@@ -34,7 +39,7 @@ export const RestaurantPartnerView: React.FC = () => {
     orders,
     updateOrderStatus,
     cancelOrder,
-    toggleMenuItemAvailability,
+    setMenuItemAvailability,
     addMenuItem,
     updateMenuItem,
     inventory,
@@ -50,6 +55,8 @@ export const RestaurantPartnerView: React.FC = () => {
   const [editingDish, setEditingDish] = useState<MenuItem | undefined>(undefined);
   const [replyTarget, setReplyTarget] = useState<{ id: string; customerName: string; comment: string } | null>(null);
   const [rejectOrderTarget, setRejectOrderTarget] = useState<OrderRecord | null>(null);
+  const [restockTargetId, setRestockTargetId] = useState<string | null>(null);
+  const [restockDhakaInput, setRestockDhakaInput] = useState('');
 
   const partnerRestaurant =
     restaurants.find((r) => r.id === activePartnerRestaurantId) || restaurants[0];
@@ -378,40 +385,121 @@ export const RestaurantPartnerView: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {partnerRestaurant.menuItems.map((item) => {
               const available = item.isAvailable !== false;
+              const isEditingRestock = restockTargetId === item.id;
+              const restockInfo = getRestockDisplayState(item, Date.now(), 'en');
               return (
-                <article key={item.id} className="rounded-2xl border border-border bg-surface-50 p-4 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-ink truncate">{item.name}</h3>
-                      <StatusBadge status={available ? 'IN_STOCK' : 'OUT_OF_STOCK'} size="sm" />
+                <article key={item.id} className="rounded-2xl border border-border bg-surface-50 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-bold text-ink truncate">{item.name}</h3>
+                        <StatusBadge status={available ? 'IN_STOCK' : 'OUT_OF_STOCK'} size="sm" />
+                      </div>
+                      <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                        {item.category} · {formatBDT(item.price)}
+                      </p>
+                      {!available && (
+                        <p className="text-xs font-medium text-rose-700 mt-1">
+                          {restockInfo.label}
+                        </p>
+                      )}
                     </div>
-                    <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
-                      {item.category} · {formatBDT(item.price)}
-                    </p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingDish(item);
+                          setIsAddFoodOpen(true);
+                        }}
+                        className="min-h-[36px] px-2.5 py-1 rounded-lg border border-border text-xs font-semibold"
+                      >
+                        Edit
+                      </button>
+                      {available ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRestockTargetId(isEditingRestock ? null : item.id);
+                            setRestockDhakaInput('');
+                          }}
+                          className="min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border bg-red-50 border-red-200 text-red-700"
+                        >
+                          Mark sold out
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRestockTargetId(isEditingRestock ? null : item.id);
+                              setRestockDhakaInput(utcIsoToDhakaInput(item.restockAt));
+                            }}
+                            className="min-h-[36px] px-2.5 py-1 rounded-lg border border-border text-xs font-semibold"
+                          >
+                            Restock time
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuItemAvailability(partnerRestaurant.id, item.id, true, null);
+                              if (isEditingRestock) setRestockTargetId(null);
+                            }}
+                            className="min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800"
+                          >
+                            Restore
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingDish(item);
-                        setIsAddFoodOpen(true);
-                      }}
-                      className="min-h-[36px] px-2.5 py-1 rounded-lg border border-border text-xs font-semibold"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleMenuItemAvailability(partnerRestaurant.id, item.id)}
-                      className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border ${
-                        available
-                          ? 'bg-red-50 border-red-200 text-red-700'
-                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      }`}
-                    >
-                      {available ? 'Mark sold out' : 'Restore'}
-                    </button>
-                  </div>
+
+                  {isEditingRestock && (
+                    <div className="pt-3 border-t border-border space-y-2.5">
+                      <label htmlFor={`restock-${item.id}`} className="block text-xs font-semibold text-ink">
+                        Estimated restock (Dhaka time, GMT+6) — optional
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          id={`restock-${item.id}`}
+                          type="datetime-local"
+                          value={restockDhakaInput}
+                          onChange={(e) => setRestockDhakaInput(e.target.value)}
+                          className="min-h-[38px] px-2.5 rounded-lg border border-border bg-surface-warm text-xs text-ink"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const utcIso = dhakaLocalInputToUtcIso(restockDhakaInput);
+                            setMenuItemAvailability(partnerRestaurant.id, item.id, false, utcIso);
+                            setRestockTargetId(null);
+                          }}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold"
+                        >
+                          {available ? 'Confirm sold out' : 'Save estimate'}
+                        </button>
+                        {!available && item.restockAt && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuItemAvailability(partnerRestaurant.id, item.id, false, null);
+                              setRestockDhakaInput('');
+                              setRestockTargetId(null);
+                            }}
+                            className="min-h-[38px] px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-ink"
+                          >
+                            Clear estimate
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setRestockTargetId(null)}
+                          className="min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-muted"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </article>
               );
             })}

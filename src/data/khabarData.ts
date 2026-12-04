@@ -174,6 +174,7 @@ export interface MenuItem {
   sauces?: string[];
   addOns?: AddOnOption[];
   isAvailable?: boolean;
+  restockAt?: string | null;
   dataOrigin?: 'verified' | 'sample';
 }
 

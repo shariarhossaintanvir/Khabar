@@ -20,6 +20,7 @@ import { CategoryIcon } from '../common/CategoryIcon';
 import { FoodImage } from '../common/FoodImage';
 import { SearchSuggestionsDropdown } from '../common/SearchSuggestionsDropdown';
 import { useCatalogSearch } from '../../hooks/useCatalogSearch';
+import { getRestockDisplayState, useNowTick } from '../../utils/restockTiming';
 
 export const HomeView: React.FC = () => {
   const {
@@ -63,6 +64,10 @@ export const HomeView: React.FC = () => {
     .flatMap((r) => r.menuItems)
     .filter((m) => m.isPopular)
     .slice(0, 8);
+  const hasSoldOutEstimate = popularFoodItems.some(
+    (m) => m.isAvailable === false && Boolean(m.restockAt)
+  );
+  const nowMs = useNowTick(hasSoldOutEstimate);
 
   const budgetItems = restaurants
     .flatMap((r) => r.menuItems)
@@ -359,6 +364,11 @@ export const HomeView: React.FC = () => {
                   <p className="caption-5 text-ink-muted mt-1 line-clamp-2">
                     {food.description}
                   </p>
+                  {food.isAvailable === false && (
+                    <p className="text-[11px] font-medium text-rose-700 mt-1">
+                      {getRestockDisplayState(food, nowMs, language).label}
+                    </p>
+                  )}
                 </button>
 
                 <div className="px-3 py-2 rounded-lg bg-surface-100 flex items-center justify-between gap-2">

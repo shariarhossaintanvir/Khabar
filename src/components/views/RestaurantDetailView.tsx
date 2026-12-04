@@ -17,6 +17,7 @@ import { useKhabar } from '../../context/KhabarContext';
 import { MenuItem, Restaurant } from '../../data/khabarData';
 import { getRestaurantOutlet, restaurantPath } from '../../data/restaurantRoutes';
 import { scoreMenuItem } from '../../utils/searchCatalog';
+import { getRestockDisplayState, useNowTick } from '../../utils/restockTiming';
 import { FoodImage } from '../common/FoodImage';
 import { FREE_DELIVERY_THRESHOLD, resolveDeliveryPricing } from '../../security/orderEngine';
 
@@ -66,6 +67,10 @@ function RestaurantMenu({ restaurant, outletSlug }: { restaurant: Restaurant; ou
   const outlet = getRestaurantOutlet(restaurant.id);
   const isFav = isRestaurantFavorited(restaurant.id);
   const isBn = language === 'bn';
+  const hasRestockCountdown = restaurant.menuItems.some(
+    (m) => m.isAvailable === false && Boolean(m.restockAt)
+  );
+  const nowMs = useNowTick(hasRestockCountdown);
 
   const handleShare = async () => {
     const url = new URL(restaurantPath(restaurant.id, outletSlug), window.location.origin).href;
@@ -328,15 +333,15 @@ function RestaurantMenu({ restaurant, outletSlug }: { restaurant: Restaurant; ou
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredMenuItems.map((item: MenuItem) => {
               const isSoldOut = item.isAvailable === false;
+              const restockState = getRestockDisplayState(item, nowMs, language);
               return (
                 <div
                   key={item.id}
-                  className={`khabar-card rounded-2xl p-4 flex justify-between gap-3.5 ${isSoldOut ? 'opacity-65' : ''
+                  className={`khabar-card rounded-2xl p-4 flex justify-between gap-3.5 ${isSoldOut ? 'opacity-80' : ''
                     }`}
                 >
                   <button
                     type="button"
-                    disabled={isSoldOut}
                     onClick={() => openFoodModal(item, restaurant)}
                     className="flex-1 min-w-0 flex flex-col justify-between text-left"
                   >
@@ -354,7 +359,7 @@ function RestaurantMenu({ restaurant, outletSlug }: { restaurant: Restaurant; ou
                           </span>
                         )}
                         {isSoldOut && (
-                          <span className="text-[11px] font-medium text-ink-muted bg-surface-100 px-1.5 py-0.5 rounded">
+                          <span className="text-[11px] font-medium text-rose-800 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
                             {isBn ? 'শেষ' : 'Sold out'}
                           </span>
                         )}
@@ -378,6 +383,11 @@ function RestaurantMenu({ restaurant, outletSlug }: { restaurant: Restaurant; ou
                       <p className="text-xs text-ink-light mt-1.5 line-clamp-2 leading-relaxed">
                         {item.description}
                       </p>
+                      {isSoldOut && (
+                        <p className="text-[11px] font-medium text-rose-700 mt-1.5">
+                          {restockState.label}
+                        </p>
+                      )}
                     </div>
 
                     <div className="pt-3 flex items-baseline gap-2 tabular-nums">

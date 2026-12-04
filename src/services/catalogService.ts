@@ -51,6 +51,7 @@ export interface DatabaseMenuItemRow {
   is_spicy: boolean;
   is_veg: boolean;
   is_available: boolean;
+  restock_at?: string | null;
   display_order: number;
   sauces: string[];
   is_published: boolean;
@@ -209,6 +210,7 @@ export async function fetchKhabarCatalog(): Promise<FetchCatalogResult> {
       isSpicy: Boolean(itemRow.is_spicy),
       isVeg: Boolean(itemRow.is_veg),
       isAvailable: itemRow.is_available !== false,
+      restockAt: itemRow.restock_at ?? null,
       restaurantId: itemRow.restaurant_id,
       restaurantName: restName,
       sizes: sizesByItemId.get(itemRow.id) || undefined,
@@ -296,6 +298,11 @@ export async function updateMenuItemInDatabase(
   if (updates.isSpicy !== undefined) payload.is_spicy = updates.isSpicy;
   if (updates.isVeg !== undefined) payload.is_veg = updates.isVeg;
   if (updates.isAvailable !== undefined) payload.is_available = updates.isAvailable;
+  if (updates.restockAt !== undefined) {
+    payload.restock_at = updates.restockAt;
+  } else if (updates.isAvailable === true) {
+    payload.restock_at = null;
+  }
   if (updates.sauces !== undefined) payload.sauces = updates.sauces;
 
   const { error } = await supabase
