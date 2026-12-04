@@ -191,7 +191,7 @@ function RestaurantMenu({ restaurant, outletSlug }: { restaurant: Restaurant; ou
               </div>
             </div>
 
-            <div className="flex items-center justify-between sm:justify-start gap-3 bg-surface-warm p-3 rounded-xl border border-ink/10 shrink-0 tabular-nums">
+            <div className="flex flex-wrap items-center justify-between sm:justify-start gap-3 bg-surface-warm p-3 rounded-xl border border-ink/10 shrink-0 tabular-nums">
               <div className="px-2.5 border-r border-ink/10">
                 <span className="text-xs text-ink-muted block">{isBn ? 'সময়' : 'Est. time'}</span>
                 <span className="font-medium text-xs sm:text-sm text-ink inline-flex items-center gap-1 mt-0.5">

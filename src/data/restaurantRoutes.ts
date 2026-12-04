@@ -9,8 +9,13 @@ export const getRestaurantOutlet = (restaurantId: string) =>
   restaurantId === takeoutOutlet.restaurantId ? takeoutOutlet : undefined;
 
 export function readRestaurantRoute(pathname: string) {
-  const match = /^\/restaurants(?:\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?)?\/?$/.exec(pathname);
-  return match ? { restaurantId: match[1], outletSlug: match[2] } : null;
+  const match = /^\/restaurants(?:\/([^/]+)(?:\/([^/]+))?)?\/?$/.exec(pathname);
+  return match
+    ? {
+        restaurantId: match[1] ? decodeURIComponent(match[1]) : undefined,
+        outletSlug: match[2] ? decodeURIComponent(match[2]) : undefined,
+      }
+    : null;
 }
 
 export function restaurantPath(restaurantId?: string, outletSlug?: string) {
