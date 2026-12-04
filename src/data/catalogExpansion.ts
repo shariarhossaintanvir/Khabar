@@ -1,0 +1,286 @@
+/**
+ * KHABAR — Catalog Expansion Sample Data (Point 3)
+ *
+ * Clearly labeled SAMPLE / TEST catalog items (190 distinct dishes, 19 per restaurant)
+ * added to reach 206 total distinct dishes (16 existing canonical items + 190 sample items).
+ *
+ * All items below carry `dataOrigin: 'sample'` so unverified items and BDT test prices
+ * are explicitly separated from the 16 existing canonical items.
+ */
+
+import type { MenuItem } from './khabarData';
+
+export interface SampleDishSeed {
+  id: string;
+  restaurantId: string;
+  category: string;
+  name: string;
+  bengaliName: string;
+  description: string;
+  price: number;
+  image: string;
+  isPopular?: boolean;
+  isSpicy?: boolean;
+  isVeg?: boolean;
+}
+
+const IMG = {
+  burgerChicken: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
+  burgerBeef: 'https://images.unsplash.com/photo-1586190848861-99aa4a171e90?w=600&auto=format&fit=crop&q=80',
+  burgerSmash: 'https://images.unsplash.com/photo-1625813506062-0aeb1d7a094b?w=600&auto=format&fit=crop&q=80',
+  wings: 'https://images.unsplash.com/photo-1567620832903-9fc6debc209f?w=600&auto=format&fit=crop&q=80',
+  biryani1: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&auto=format&fit=crop&q=80',
+  biryani2: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=600&auto=format&fit=crop&q=80',
+  drink: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=600&auto=format&fit=crop&q=80',
+  roast: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=600&auto=format&fit=crop&q=80',
+  pizza: 'https://images.unsplash.com/photo-1534308983496-4fabb1a015ee?w=600&auto=format&fit=crop&q=80',
+  pizzaHero: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80',
+  kabab: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&auto=format&fit=crop&q=80',
+  meatFeast: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=600&auto=format&fit=crop&q=80',
+  dessert1: 'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=600&auto=format&fit=crop&q=80',
+  dessert2: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600&auto=format&fit=crop&q=80',
+};
+
+const RESTAURANT_NAMES: Record<string, string> = {
+  takeout: 'Takeout',
+  'kacchi-bhai': 'Kacchi Bhai',
+  'sultans-dine': "Sultan's Dine",
+  chillox: 'Chillox',
+  'pizza-burg': 'Pizza Burg',
+  'rahman-biryani': 'Biryani House (Rahman Biryani)',
+  'tehari-ghar': 'Tehari Ghar',
+  'star-kabab': 'Star Kabab & Restaurant',
+  'mezban-bari': 'Mezban Bari',
+  'sweet-dreams': 'Sweet Dreams Mishti & Bakery',
+};
+
+const SAMPLE_DISH_SEEDS: SampleDishSeed[] = [
+  // 1. TAKEOUT (19 sample items)
+  { id: 'to-sample-01', restaurantId: 'takeout', category: 'Chicken Burgers', name: 'Grilled Peri Chicken Burger', bengaliName: 'গ্রিল্ড পেরি চিকেন বার্গার', description: 'Flame-grilled chicken fillet glazed with peri-peri spice and garlic mayo.', price: 295, image: IMG.burgerChicken, isSpicy: true },
+  { id: 'to-sample-02', restaurantId: 'takeout', category: 'Chicken Burgers', name: 'Honey Mustard Chicken Burger', bengaliName: 'হানি মাস্টার্ড চিকেন বার্গার', description: 'Crispy chicken breast tossed in tangy honey mustard dressing with iceberg lettuce.', price: 285, image: IMG.burgerChicken },
+  { id: 'to-sample-03', restaurantId: 'takeout', category: 'Chicken Burgers', name: 'Double Crunch Chicken Burger', bengaliName: 'ডাবল ক্রাঞ্চ চিকেন বার্গার', description: 'Two crispy chicken patties layered with cheddar cheese and house sauce.', price: 390, image: IMG.burgerChicken, isPopular: true },
+  { id: 'to-sample-04', restaurantId: 'takeout', category: 'Chicken Burgers', name: 'Smoked BBQ Chicken Burger', bengaliName: 'স্মোকড বিবিকিউ চিকেন বার্গার', description: 'Crispy chicken patty brushed with hickory BBQ glaze and caramelized onions.', price: 310, image: IMG.burgerChicken },
+  { id: 'to-sample-05', restaurantId: 'takeout', category: 'Beef Burgers', name: 'Classic Cheeseburger', bengaliName: 'ক্লাসিক চিজবার্গার', description: 'Juicy beef patty topped with melted cheddar, pickles, and signature mustard sauce.', price: 290, image: IMG.burgerBeef },
+  { id: 'to-sample-06', restaurantId: 'takeout', category: 'Beef Burgers', name: 'Double Beef Baconator', bengaliName: 'ডাবল বিফ বেকনেটর', description: 'Double beef patties stacked with crispy beef bacon and smoky cheddar.', price: 460, image: IMG.burgerBeef, isPopular: true },
+  { id: 'to-sample-07', restaurantId: 'takeout', category: 'Beef Burgers', name: 'Mushroom Swiss Beef Burger', bengaliName: 'মাশরুম সুইস বিফ বার্গার', description: 'Seared beef patty crowned with sauteed button mushrooms and swiss cheese.', price: 375, image: IMG.burgerBeef },
+  { id: 'to-sample-08', restaurantId: 'takeout', category: 'Beef Burgers', name: 'Jalapeno Pepper Beef Burger', bengaliName: 'জালাপিনো পেপার বিফ বার্গার', description: 'Cracked black pepper beef patty with pickled jalapenos and chipotle mayo.', price: 345, image: IMG.burgerBeef, isSpicy: true },
+  { id: 'to-sample-09', restaurantId: 'takeout', category: 'Beef Burgers', name: 'Truffle Mayo Smash Burger', bengaliName: 'ট্রাফল মেয়ো স্ম্যাশ বার্গার', description: 'Crispy-edged smashed beef patty finished with aromatic truffle aioli.', price: 410, image: IMG.burgerBeef },
+  { id: 'to-sample-10', restaurantId: 'takeout', category: 'Sides & Wings', name: 'Garlic Parmesan Wings (6 Pcs)', bengaliName: 'গার্লিক পারমেজান উইংস', description: 'Crispy wings tossed in roasted garlic butter and grated parmesan.', price: 270, image: IMG.wings },
+  { id: 'to-sample-11', restaurantId: 'takeout', category: 'Sides & Wings', name: 'Classic Salted French Fries', bengaliName: 'ক্লাসিক ফ্রেঞ্চ ফ্রাই', description: 'Golden skin-on potato fries seasoned with sea salt.', price: 130, image: IMG.wings, isVeg: true },
+  { id: 'to-sample-12', restaurantId: 'takeout', category: 'Sides & Wings', name: 'Cheesy Loaded Fries', bengaliName: 'চিজি লোডেড ফ্রাই', description: 'Crispy fries smothered in warm cheddar sauce and jalapenos.', price: 210, image: IMG.wings, isVeg: true },
+  { id: 'to-sample-13', restaurantId: 'takeout', category: 'Sides & Wings', name: 'Crispy Chicken Tenders (4 Pcs)', bengaliName: 'ক্রিস্পি চিকেন টেন্ডারস', description: 'Hand-breaded chicken tenders served with honey mustard dip.', price: 260, image: IMG.wings },
+  { id: 'to-sample-14', restaurantId: 'takeout', category: 'Sides & Wings', name: 'Crispy Onion Rings', bengaliName: 'ক্রিস্পি অনিয়ন রিংস', description: 'Beer-style batter fried sweet onion rings with ranch dip.', price: 165, image: IMG.wings, isVeg: true },
+  { id: 'to-sample-15', restaurantId: 'takeout', category: 'Drinks', name: 'Classic Cold Coffee', bengaliName: 'ক্লাসিক কোল্ড কফি', description: 'Chilled espresso blended with milk, sugar, and vanilla cream.', price: 160, image: IMG.drink, isVeg: true },
+  { id: 'to-sample-16', restaurantId: 'takeout', category: 'Drinks', name: 'Fresh Mint Lemonade', bengaliName: 'ফ্রেশ মিন্ট লেমনেড', description: 'Zesty green lime juice muddled with garden mint leaves and soda.', price: 120, image: IMG.drink, isVeg: true },
+  { id: 'to-sample-17', restaurantId: 'takeout', category: 'Drinks', name: 'Oreo Cookie Shake', bengaliName: 'ওরিও কুকি শেক', description: 'Thick vanilla ice cream shake spun with crushed chocolate cookies.', price: 210, image: IMG.drink, isVeg: true },
+  { id: 'to-sample-18', restaurantId: 'takeout', category: 'Drinks', name: 'Strawberry Cream Shake', bengaliName: 'স্ট্রবেরি ক্রিম শেক', description: 'Creamy milkshake blended with sweet strawberry puree.', price: 195, image: IMG.drink, isVeg: true },
+  { id: 'to-sample-19', restaurantId: 'takeout', category: 'Drinks', name: 'Iced Peach Tea', bengaliName: 'আইসড পিচ টি', description: 'Brewed black tea chilled over ice with ripe peach syrup.', price: 135, image: IMG.drink, isVeg: true },
+
+  // 2. KACCHI BHAI (19 sample items)
+  { id: 'kb-sample-01', restaurantId: 'kacchi-bhai', category: 'Biryani', name: 'Basmati Kacchi (Double Mutton)', bengaliName: 'বাসমতি কাচ্চি (ডাবল খাসি)', description: 'Generous double portion of slow-cooked mutton with aromatic saffron basmati.', price: 540, image: IMG.biryani1, isPopular: true },
+  { id: 'kb-sample-02', restaurantId: 'kacchi-bhai', category: 'Biryani', name: 'Kacchi Platter for Two', bengaliName: 'দুজনের কাচ্চি প্ল্যাটার', description: 'Two basmati kacchi portions paired with borhani, jali kabab, and firni.', price: 980, image: IMG.biryani1 },
+  { id: 'kb-sample-03', restaurantId: 'kacchi-bhai', category: 'Biryani', name: 'Family Kacchi Handi (4 Persons)', bengaliName: 'ফ্যামিলি কাচ্চি হাঁড়ি (৪ জন)', description: 'Sealed clay handi of mutton kacchi served with roast, kabab, and borhani.', price: 1850, image: IMG.biryani1 },
+  { id: 'kb-sample-04', restaurantId: 'kacchi-bhai', category: 'Biryani', name: 'Special Mutton Polao', bengaliName: 'স্পেশাল খাসির পোলাও', description: 'Fragrant chinigura rice cooked with tender spiced mutton and ghee.', price: 360, image: IMG.biryani2 },
+  { id: 'kb-sample-05', restaurantId: 'kacchi-bhai', category: 'Biryani', name: 'Shahi Beef Biryani', bengaliName: 'শাহী বিফ বিরিয়ানি', description: 'Traditional Dhaka-style beef biryani simmered in yogurt and whole spices.', price: 310, image: IMG.biryani2 },
+  { id: 'kb-sample-06', restaurantId: 'kacchi-bhai', category: 'Chicken & Beef', name: 'Biye Bari Chicken Roast', bengaliName: 'বিয়ে বাড়ির চিকেন রোস্ট', description: 'Whole chicken leg braised in rich cashew, mawa, and ghee gravy.', price: 190, image: IMG.roast, isPopular: true },
+  { id: 'kb-sample-07', restaurantId: 'kacchi-bhai', category: 'Chicken & Beef', name: 'Beef Rezala', bengaliName: 'বিফ রেজালা', description: 'Slow-braised beef in creamy white cashew and cardamom gravy.', price: 320, image: IMG.meatFeast },
+  { id: 'kb-sample-08', restaurantId: 'kacchi-bhai', category: 'Chicken & Beef', name: 'Mutton Rezala', bengaliName: 'মাটন রেজালা', description: 'Tender mutton pieces cooked in aromatic Old Dhaka style white rezala.', price: 380, image: IMG.meatFeast },
+  { id: 'kb-sample-09', restaurantId: 'kacchi-bhai', category: 'Chicken & Beef', name: 'Beef Jali Kabab (2 Pcs)', bengaliName: 'বিফ জালি কাবাব', description: 'Crispy egg-netted minced beef patties seasoned with warm spices.', price: 140, image: IMG.kabab },
+  { id: 'kb-sample-10', restaurantId: 'kacchi-bhai', category: 'Chicken & Beef', name: 'Mutton Shami Kabab (2 Pcs)', bengaliName: 'খাসির শামি কাবাব', description: 'Pan-seared lentil and mutton patties with fresh coriander and green chili.', price: 150, image: IMG.kabab },
+  { id: 'kb-sample-11', restaurantId: 'kacchi-bhai', category: 'Chicken & Beef', name: 'Chicken Tikka Quarter', bengaliName: 'চিকেন টিক্কা কোয়ার্টার', description: 'Charcoal-grilled spiced chicken quarter served with mint chutney.', price: 180, image: IMG.kabab, isSpicy: true },
+  { id: 'kb-sample-12', restaurantId: 'kacchi-bhai', category: 'Sides & Salads', name: 'Aloo Bukhara Chutney', bengaliName: 'আলু বোখারা চাটনি', description: 'Sweet and tangy plum chutney infused with roasted cumin and chili.', price: 65, image: IMG.biryani2, isVeg: true },
+  { id: 'kb-sample-13', restaurantId: 'kacchi-bhai', category: 'Sides & Salads', name: 'Cucumber Mint Raita', bengaliName: 'শসা ও পুদিনার রায়তা', description: 'Chilled whipped yogurt with diced cucumber, mint, and black salt.', price: 70, image: IMG.drink, isVeg: true },
+  { id: 'kb-sample-14', restaurantId: 'kacchi-bhai', category: 'Sides & Salads', name: 'Mixed Green Salad', bengaliName: 'মিক্সড গ্রিন সালাদ', description: 'Fresh cucumber, tomato, onion rings, and lemon wedges.', price: 50, image: IMG.biryani2, isVeg: true },
+  { id: 'kb-sample-15', restaurantId: 'kacchi-bhai', category: 'Sides & Salads', name: 'Boiled Egg Masala', bengaliName: 'ডিমের কোরমা / ভুনা', description: 'Spiced boiled egg simmered in mild korma gravy.', price: 45, image: IMG.roast },
+  { id: 'kb-sample-16', restaurantId: 'kacchi-bhai', category: 'Drinks & Desserts', name: 'Shahi Jarda', bengaliName: 'শাহী জর্দা', description: 'Sweet saffron rice studded with pistachios, raisins, and mini gulab jamun.', price: 110, image: IMG.dessert1, isVeg: true },
+  { id: 'kb-sample-17', restaurantId: 'kacchi-bhai', category: 'Drinks & Desserts', name: 'Matka Firni', bengaliName: 'মাটকা ফিরনি', description: 'Slow-simmered ground rice pudding set in an earthen pot with rosewater.', price: 95, image: IMG.dessert1, isVeg: true },
+  { id: 'kb-sample-18', restaurantId: 'kacchi-bhai', category: 'Drinks & Desserts', name: 'Badam Sharbat', bengaliName: 'বাদাম শরবত', description: 'Chilled almond milk drink blended with cardamom and saffron.', price: 120, image: IMG.drink, isVeg: true },
+  { id: 'kb-sample-19', restaurantId: 'kacchi-bhai', category: 'Drinks & Desserts', name: 'Borhani (1 Litre Bottle)', bengaliName: 'বোরহানি (১ লিটার)', description: 'Family bottle of spiced mint yogurt drink.', price: 240, image: IMG.drink, isVeg: true },
+
+  // 3. SULTAN'S DINE (19 sample items)
+  { id: 'sd-sample-01', restaurantId: 'sultans-dine', category: 'Kacchi Platters', name: 'Kacchi Khadak (Half)', bengaliName: 'কাচ্চি খাদক (হাফ)', description: 'Half portion of royal basmati mutton kacchi with roasted potato.', price: 290, image: IMG.biryani1 },
+  { id: 'sd-sample-02', restaurantId: 'sultans-dine', category: 'Kacchi Platters', name: 'Sultan Royal Platter (2 Persons)', bengaliName: 'সুলতান রয়্যাল প্ল্যাটার (২ জন)', description: 'Two royal kacchi servings with chicken roast, jali kabab, borhani, and jarda.', price: 1090, image: IMG.biryani1, isPopular: true },
+  { id: 'sd-sample-03', restaurantId: 'sultans-dine', category: 'Kacchi Platters', name: 'Sultan Grand Platter (5 Persons)', bengaliName: 'সুলতান গ্র্যান্ড প্ল্যাটার (৫ জন)', description: 'Feast pack with five kacchi portions, chicken roasts, kababs, and desserts.', price: 2650, image: IMG.biryani1 },
+  { id: 'sd-sample-04', restaurantId: 'sultans-dine', category: 'Kacchi Platters', name: 'Chinigura Plain Polao', bengaliName: 'চিনিগুঁড়া প্লেন পোলাও', description: 'Aromatic ghee-cooked chinigura rice garnished with fried onions.', price: 160, image: IMG.biryani2, isVeg: true },
+  { id: 'sd-sample-05', restaurantId: 'sultans-dine', category: 'Kacchi Platters', name: 'Special Chicken Kacchi', bengaliName: 'স্পেশাল চিকেন কাচ্চি', description: 'Slow-cooked dum chicken kacchi with saffron basmati and potato.', price: 320, image: IMG.biryani1 },
+  { id: 'sd-sample-06', restaurantId: 'sultans-dine', category: 'Curries', name: 'Beef Bhuna Masala', bengaliName: 'বিফ ভুনা মাসালা', description: 'Richly spiced slow-cooked beef curry finished with roasted whole spices.', price: 340, image: IMG.meatFeast, isSpicy: true },
+  { id: 'sd-sample-07', restaurantId: 'sultans-dine', category: 'Curries', name: 'Mutton Korma', bengaliName: 'মাটন কোরমা', description: 'Delicate royal mutton curry in yogurt, onion, and almond gravy.', price: 390, image: IMG.meatFeast },
+  { id: 'sd-sample-08', restaurantId: 'sultans-dine', category: 'Curries', name: 'Chicken Korma', bengaliName: 'চিকেন কোরমা', description: 'Mild creamy chicken braised in cashew and cardamom gravy.', price: 240, image: IMG.roast },
+  { id: 'sd-sample-09', restaurantId: 'sultans-dine', category: 'Curries', name: 'Beef Tehari Special', bengaliName: 'স্পেশাল বিফ তেহারি', description: 'Mustard-oil infused chinigura rice cooked with tender beef cubes.', price: 280, image: IMG.biryani2 },
+  { id: 'sd-sample-10', restaurantId: 'sultans-dine', category: 'Sides', name: 'Jali Kabab (1 Pc)', bengaliName: 'জালি কাবাব (১ পিস)', description: 'Crisp-crusted minced beef kabab with aromatic spices.', price: 75, image: IMG.kabab },
+  { id: 'sd-sample-11', restaurantId: 'sultans-dine', category: 'Sides', name: 'Shami Kabab (1 Pc)', bengaliName: 'শামি কাবাব (১ পিস)', description: 'Traditional spiced beef and chana dal patty.', price: 75, image: IMG.kabab },
+  { id: 'sd-sample-12', restaurantId: 'sultans-dine', category: 'Sides', name: 'Plum Chutney Cup', bengaliName: 'আলু বোখারা চাটনি', description: 'House-made sweet and sour dried plum chutney.', price: 60, image: IMG.biryani2, isVeg: true },
+  { id: 'sd-sample-13', restaurantId: 'sultans-dine', category: 'Sides', name: 'Kachumber Salad', bengaliName: 'কচুম্বর সালাদ', description: 'Diced cucumber, tomato, red onion, and fresh lime.', price: 50, image: IMG.biryani2, isVeg: true },
+  { id: 'sd-sample-14', restaurantId: 'sultans-dine', category: 'Sides', name: 'Garlic Naan', bengaliName: 'গার্লিক নান', description: 'Tandoor-baked leavened flatbread brushed with garlic butter.', price: 65, image: IMG.kabab, isVeg: true },
+  { id: 'sd-sample-15', restaurantId: 'sultans-dine', category: 'Desserts', name: 'Shahi Firni', bengaliName: 'শাহী ফিরনি', description: 'Chilled saffron rice pudding topped with crushed pistachios.', price: 90, image: IMG.dessert1, isVeg: true },
+  { id: 'sd-sample-16', restaurantId: 'sultans-dine', category: 'Desserts', name: 'Royal Jarda', bengaliName: 'রয়্যাল জর্দা', description: 'Fragrant sweet rice with mawa, nuts, and mini gulab jamun.', price: 110, image: IMG.dessert1, isVeg: true },
+  { id: 'sd-sample-17', restaurantId: 'sultans-dine', category: 'Desserts', name: 'Shahi Borhani (Glass)', bengaliName: 'শাহী বোরহানি', description: 'Digestive spiced mint yogurt drink.', price: 75, image: IMG.drink, isVeg: true },
+  { id: 'sd-sample-18', restaurantId: 'sultans-dine', category: 'Desserts', name: 'Badam Zafrani Milk', bengaliName: 'বাদাম জাফরানি দুধ', description: 'Chilled saffron almond milk.', price: 115, image: IMG.drink, isVeg: true },
+  { id: 'sd-sample-19', restaurantId: 'sultans-dine', category: 'Desserts', name: 'Gulab Jamun (2 Pcs)', bengaliName: 'গোলাপ জামুন (২ পিস)', description: 'Warm milk-solid dumplings soaked in cardamom syrup.', price: 85, image: IMG.dessert2, isVeg: true },
+
+  // 4. CHILLOX (19 sample items)
+  { id: 'cx-sample-01', restaurantId: 'chillox', category: 'Naga Series', name: 'Double Naga Beef Burger', bengaliName: 'ডাবল নাগা বিফ বার্গার', description: 'Double beef patties drenched in extra-hot Naga chili sauce and cheddar.', price: 390, image: IMG.burgerSmash, isSpicy: true, isPopular: true },
+  { id: 'cx-sample-02', restaurantId: 'chillox', category: 'Naga Series', name: 'Naga Crispy Chicken Burger', bengaliName: 'নাগা ক্রিস্পি চিকেন বার্গার', description: 'Crunchy fried chicken breast glazed with fiery Sylheti Naga sauce.', price: 280, image: IMG.burgerChicken, isSpicy: true },
+  { id: 'cx-sample-03', restaurantId: 'chillox', category: 'Naga Series', name: 'Naga Drums (4 Pcs)', bengaliName: 'নাগা চিকেন ড্রামস', description: 'Crispy chicken drumsticks tossed in signature Naga spice glaze.', price: 295, image: IMG.wings, isSpicy: true },
+  { id: 'cx-sample-04', restaurantId: 'chillox', category: 'Naga Series', name: 'Naga Loaded Fries', bengaliName: 'নাগা লোডেড ফ্রাই', description: 'French fries topped with cheese sauce, minced beef, and Naga drizzle.', price: 240, image: IMG.wings, isSpicy: true },
+  { id: 'cx-sample-05', restaurantId: 'chillox', category: 'Beef Burgers', name: 'Classic Beef Smash', bengaliName: 'ক্লাসিক বিফ স্ম্যাশ', description: 'Single smashed beef patty with American cheddar and house burger sauce.', price: 245, image: IMG.burgerSmash },
+  { id: 'cx-sample-06', restaurantId: 'chillox', category: 'Beef Burgers', name: 'Double Beef Cheese Smash', bengaliName: 'ডাবল বিফ চিজ স্ম্যাশ', description: 'Two seared beef patties with double cheddar and caramelized onions.', price: 360, image: IMG.burgerBeef, isPopular: true },
+  { id: 'cx-sample-07', restaurantId: 'chillox', category: 'Beef Burgers', name: 'Beef & Egg Burger', bengaliName: 'বিফ অ্যান্ড এগ বার্গার', description: 'Smashed beef patty topped with a sunny fried egg and cheddar.', price: 290, image: IMG.burgerBeef },
+  { id: 'cx-sample-08', restaurantId: 'chillox', category: 'Beef Burgers', name: 'BBQ Beef Bacon Burger', bengaliName: 'বিবিকিউ বিফ বেকন বার্গার', description: 'Smoky BBQ beef burger layered with crispy beef bacon strips.', price: 350, image: IMG.burgerBeef },
+  { id: 'cx-sample-09', restaurantId: 'chillox', category: 'Beef Burgers', name: 'Cheesy Chicken Melt', bengaliName: 'চিজি চিকেন মেল্ট', description: 'Tender grilled chicken fillet topped with molten cheese sauce.', price: 275, image: IMG.burgerChicken },
+  { id: 'cx-sample-10', restaurantId: 'chillox', category: 'Sides', name: 'Peri Peri Fries', bengaliName: 'পেরি পেরি ফ্রাই', description: 'Crisp fries dusted with zesty peri-peri seasoning.', price: 145, image: IMG.wings, isVeg: true, isSpicy: true },
+  { id: 'cx-sample-11', restaurantId: 'chillox', category: 'Sides', name: 'Honey Mustard Wings (6 Pcs)', bengaliName: 'হানি মাস্টার্ড উইংস', description: 'Golden chicken wings glazed in sweet honey mustard.', price: 265, image: IMG.wings },
+  { id: 'cx-sample-12', restaurantId: 'chillox', category: 'Sides', name: 'Chicken Popcorn', bengaliName: 'চিকেন পপকর্ন', description: 'Bite-sized crispy seasoned chicken pieces with garlic dip.', price: 195, image: IMG.wings },
+  { id: 'cx-sample-13', restaurantId: 'chillox', category: 'Sides', name: 'Creamy Coleslaw', bengaliName: 'ক্রিমি কোলস্ল', description: 'Fresh shredded cabbage and carrot in chilled creamy dressing.', price: 75, image: IMG.wings, isVeg: true },
+  { id: 'cx-sample-14', restaurantId: 'chillox', category: 'Sides', name: 'Mozzarella Cheese Sticks (5 Pcs)', bengaliName: 'মোজারেলা চিজ স্টিকস', description: 'Crispy golden breaded mozzarella sticks with marinara dip.', price: 230, image: IMG.wings, isVeg: true },
+  { id: 'cx-sample-15', restaurantId: 'chillox', category: 'Milkshakes', name: 'Classic Chocolate Shake', bengaliName: 'ক্লাসিক চকলেট শেক', description: 'Rich Belgian chocolate ice cream blended with chilled milk.', price: 190, image: IMG.drink, isVeg: true },
+  { id: 'cx-sample-16', restaurantId: 'chillox', category: 'Milkshakes', name: 'KitKat Crunch Shake', bengaliName: 'কিটক্যাট ক্রাঞ্চ শেক', description: 'Creamy chocolate shake blended with crispy wafer chocolate bars.', price: 225, image: IMG.drink, isVeg: true },
+  { id: 'cx-sample-17', restaurantId: 'chillox', category: 'Milkshakes', name: 'Salted Caramel Shake', bengaliName: 'সল্টেড ক্যারামেল শেক', description: 'Velvety vanilla shake swirled with house salted caramel.', price: 215, image: IMG.drink, isVeg: true },
+  { id: 'cx-sample-18', restaurantId: 'chillox', category: 'Milkshakes', name: 'Mango Lassi Chill', bengaliName: 'ম্যাঙ্গো লাচ্ছি চিল', description: 'Ripe Bangladeshi mango blended with chilled sweet yogurt.', price: 165, image: IMG.drink, isVeg: true },
+  { id: 'cx-sample-19', restaurantId: 'chillox', category: 'Milkshakes', name: 'Mint Mojito Cooler', bengaliName: 'মিন্ট মোহিতো কুলার', description: 'Sparkling lime and fresh mint refresher.', price: 135, image: IMG.drink, isVeg: true },
+
+  // 5. PIZZA BURG (19 sample items)
+  { id: 'pb-sample-01', restaurantId: 'pizza-burg', category: 'Pizzas (Regular & Large)', name: 'BBQ Chicken Pizza', bengaliName: 'বিবিকিউ চিকেন পিজ্জা', description: 'Smoky BBQ chicken, red onions, capsicum, and mozzarella on hand-tossed crust.', price: 540, image: IMG.pizza, isPopular: true },
+  { id: 'pb-sample-02', restaurantId: 'pizza-burg', category: 'Pizzas (Regular & Large)', name: 'Beef Pepperoni Classic', bengaliName: 'বিফ পেপারনি ক্লাসিক পিজ্জা', description: 'Crisp halal beef pepperoni over rich tomato marinara and mozzarella.', price: 580, image: IMG.pizzaHero },
+  { id: 'pb-sample-03', restaurantId: 'pizza-burg', category: 'Pizzas (Regular & Large)', name: 'Four Cheese Margherita', bengaliName: 'ফোর চিজ মার্গেরিটা পিজ্জা', description: 'Mozzarella, cheddar, parmesan, and cream cheese with fresh basil.', price: 490, image: IMG.pizzaHero, isVeg: true },
+  { id: 'pb-sample-04', restaurantId: 'pizza-burg', category: 'Pizzas (Regular & Large)', name: 'Naga Chicken Supreme Pizza', bengaliName: 'নাগা চিকেন সুপ্রিম পিজ্জা', description: 'Spicy Naga-marinated chicken, jalapenos, olives, and molten cheese.', price: 595, image: IMG.pizza, isSpicy: true },
+  { id: 'pb-sample-05', restaurantId: 'pizza-burg', category: 'Pizzas (Regular & Large)', name: 'Meaty Sausage Blast Pizza', bengaliName: 'মিটি সসেজ ব্লাস্ট পিজ্জা', description: 'Chicken sausage, smoked beef, mushrooms, and double mozzarella.', price: 610, image: IMG.pizzaHero },
+  { id: 'pb-sample-06', restaurantId: 'pizza-burg', category: 'Pizzas (Regular & Large)', name: 'Garden Veggie Delight Pizza', bengaliName: 'গার্ডেন ভেজি ডিলাইট পিজ্জা', description: 'Sweet corn, bell peppers, black olives, mushrooms, and fresh tomato.', price: 450, image: IMG.pizzaHero, isVeg: true },
+  { id: 'pb-sample-07', restaurantId: 'pizza-burg', category: 'Pizzas (Regular & Large)', name: 'Tandoori Chicken Pizza', bengaliName: 'তন্দুরি চিকেন পিজ্জা', description: 'Charred tandoori chicken chunks with coriander, red onion, and cheese.', price: 560, image: IMG.pizza, isSpicy: true },
+  { id: 'pb-sample-08', restaurantId: 'pizza-burg', category: 'Appetizers', name: 'Cheesy Garlic Bread (4 Pcs)', bengaliName: 'চিজি গার্লিক ব্রেড', description: 'Toasted baguette slices topped with garlic herb butter and mozzarella.', price: 190, image: IMG.pizza, isVeg: true },
+  { id: 'pb-sample-09', restaurantId: 'pizza-burg', category: 'Appetizers', name: 'Oven-Baked Alfredo Pasta', bengaliName: 'ওভেন-বেকড আলফ্রেডো পাস্তা', description: 'Penne pasta baked in creamy parmesan alfredo sauce with chicken.', price: 320, image: IMG.pizza, isPopular: true },
+  { id: 'pb-sample-10', restaurantId: 'pizza-burg', category: 'Appetizers', name: 'Spicy BBQ Chicken Pasta', bengaliName: 'স্পাইসি বিবিকিউ চিকেন পাস্তা', description: 'Baked penne with smoky BBQ chicken, jalapenos, and mozzarella crust.', price: 340, image: IMG.pizza, isSpicy: true },
+  { id: 'pb-sample-11', restaurantId: 'pizza-burg', category: 'Appetizers', name: 'Buffalo Chicken Wings (6 Pcs)', bengaliName: 'বাফেলো চিকেন উইংস', description: 'Tangy spicy buffalo glazed chicken wings served with ranch.', price: 280, image: IMG.wings, isSpicy: true },
+  { id: 'pb-sample-12', restaurantId: 'pizza-burg', category: 'Appetizers', name: 'Classic Chicken Sub Sandwich', bengaliName: 'ক্লাসিক চিকেন সাব স্যান্ডউইচ', description: 'Toasted sub roll filled with grilled chicken, lettuce, and garlic sauce.', price: 240, image: IMG.burgerChicken },
+  { id: 'pb-sample-13', restaurantId: 'pizza-burg', category: 'Appetizers', name: 'Potato Wedges with Dip', bengaliName: 'পটেটো ওয়েজেস', description: 'Herb-seasoned baked potato wedges served with spicy mayo.', price: 155, image: IMG.wings, isVeg: true },
+  { id: 'pb-sample-14', restaurantId: 'pizza-burg', category: 'Appetizers', name: 'Chicken Calzone Pocket', bengaliName: 'চিকেন কালজোন পকেট', description: 'Folded pizza pocket stuffed with spiced chicken and mozzarella.', price: 295, image: IMG.pizzaHero },
+  { id: 'pb-sample-15', restaurantId: 'pizza-burg', category: 'Drinks', name: 'Blue Lagoon Fizz', bengaliName: 'ব্লু লেগুন ফিজ', description: 'Refreshing citrus blue curacao mocktail over crushed ice.', price: 145, image: IMG.drink, isVeg: true },
+  { id: 'pb-sample-16', restaurantId: 'pizza-burg', category: 'Drinks', name: 'Green Apple Soda', bengaliName: 'গ্রিন অ্যাপল সোডা', description: 'Sparkling green apple cooler with fresh lime twist.', price: 140, image: IMG.drink, isVeg: true },
+  { id: 'pb-sample-17', restaurantId: 'pizza-burg', category: 'Drinks', name: 'Chocolate Brownie Shake', bengaliName: 'চকলেট ব্রাউনি শেক', description: 'Thick chocolate milkshake topped with fudgy brownie crumbs.', price: 230, image: IMG.drink, isVeg: true },
+  { id: 'pb-sample-18', restaurantId: 'pizza-burg', category: 'Drinks', name: 'Iced Caramel Latte', bengaliName: 'আইসড ক্যারামেল লাতে', description: 'Chilled espresso with milk and sweet caramel drizzle.', price: 185, image: IMG.drink, isVeg: true },
+  { id: 'pb-sample-19', restaurantId: 'pizza-burg', category: 'Drinks', name: 'Fresh Lime Soda', bengaliName: 'ফ্রেশ লাইম সোডা', description: 'Sparkling sweet and salty lime cooler.', price: 110, image: IMG.drink, isVeg: true },
+
+  // 6. RAHMAN BIRYANI (19 sample items)
+  { id: 'rb-sample-01', restaurantId: 'rahman-biryani', category: 'Chicken Biryani', name: 'Morog Polao with Egg', bengaliName: 'ডিম সহ মোরগ পোলাও', description: 'Old Dhaka style chicken polao served with spiced boiled egg.', price: 250, image: IMG.biryani2, isPopular: true },
+  { id: 'rb-sample-02', restaurantId: 'rahman-biryani', category: 'Chicken Biryani', name: 'Special Chicken Dum Biryani', bengaliName: 'স্পেশাল চিকেন দম বিরিয়ানি', description: 'Aromatic basmati biryani layered with marinated dum chicken.', price: 270, image: IMG.biryani1 },
+  { id: 'rb-sample-03', restaurantId: 'rahman-biryani', category: 'Chicken Biryani', name: 'Rahman Mutton Biryani', bengaliName: 'রহমান খাসির বিরিয়ানি', description: 'Tender mutton pieces cooked with fragrant chinigura rice and ghee.', price: 360, image: IMG.biryani1 },
+  { id: 'rb-sample-04', restaurantId: 'rahman-biryani', category: 'Chicken Biryani', name: 'Beef Biryani Half', bengaliName: 'বিফ বিরিয়ানি (হাফ)', description: 'Comforting single serving of spiced beef biryani.', price: 210, image: IMG.biryani2 },
+  { id: 'rb-sample-05', restaurantId: 'rahman-biryani', category: 'Chicken Biryani', name: 'Beef Biryani Full', bengaliName: 'বিফ বিরিয়ানি (ফুল)', description: 'Full plate of traditional beef biryani with salad and chutney.', price: 320, image: IMG.biryani2 },
+  { id: 'rb-sample-06', restaurantId: 'rahman-biryani', category: 'Chicken Biryani', name: 'Shahi Roast Polao Combo', bengaliName: 'শাহী রোস্ট পোলাও কম্বো', description: 'Ghee polao paired with whole chicken roast leg and egg.', price: 310, image: IMG.roast },
+  { id: 'rb-sample-07', restaurantId: 'rahman-biryani', category: 'Khichuri', name: 'Beef Bhuna Khichuri', bengaliName: 'বিফ ভুনা খিচুড়ি', description: 'Moong dal and rice khichuri served with slow-cooked beef bhuna.', price: 295, image: IMG.biryani2, isPopular: true },
+  { id: 'rb-sample-08', restaurantId: 'rahman-biryani', category: 'Khichuri', name: 'Chicken Bhuna Khichuri', bengaliName: 'চিকেন ভুনা খিচুড়ি', description: 'Warm spiced khichuri served with tender chicken curry.', price: 255, image: IMG.biryani2 },
+  { id: 'rb-sample-09', restaurantId: 'rahman-biryani', category: 'Khichuri', name: 'Mutton Bhuna Khichuri', bengaliName: 'খাসির ভুনা খিচুড়ি', description: 'Rich bhuna khichuri accompanied by slow-braised mutton.', price: 365, image: IMG.biryani2 },
+  { id: 'rb-sample-10', restaurantId: 'rahman-biryani', category: 'Khichuri', name: 'Dim Khichuri Special', bengaliName: 'স্পেশাল ডিম খিচুড়ি', description: 'Comforting bhuna khichuri served with masala omelet and begun bhaja.', price: 170, image: IMG.biryani2 },
+  { id: 'rb-sample-11', restaurantId: 'rahman-biryani', category: 'Khichuri', name: 'Ilish Khichuri Seasonal', bengaliName: 'ইলিশ খিচুড়ি', description: 'Traditional mustard-spiced hilsa piece served with hot bhuna khichuri.', price: 420, image: IMG.biryani2 },
+  { id: 'rb-sample-12', restaurantId: 'rahman-biryani', category: 'Khichuri', name: 'Begun Bhaja & Achar', bengaliName: 'বেগুন ভাজা ও আচার', description: 'Crispy turmeric-spiced fried eggplant with mango pickle.', price: 65, image: IMG.biryani2, isVeg: true },
+  { id: 'rb-sample-13', restaurantId: 'rahman-biryani', category: 'Khichuri', name: 'Chicken Roast Piece', bengaliName: 'চিকেন রোস্ট পিস', description: 'Single piece of sweet and savory Bengali wedding roast.', price: 165, image: IMG.roast },
+  { id: 'rb-sample-14', restaurantId: 'rahman-biryani', category: 'Khichuri', name: 'Beef Jali Kabab', bengaliName: 'বিফ জালি কাবাব', description: 'Crisp minced beef kabab side.', price: 70, image: IMG.kabab },
+  { id: 'rb-sample-15', restaurantId: 'rahman-biryani', category: 'Beverages', name: 'Old Dhaka Borhani', bengaliName: 'পুরান ঢাকার বোরহানি', description: 'Classic spiced yogurt drink with roasted cumin and mint.', price: 70, image: IMG.drink, isVeg: true },
+  { id: 'rb-sample-16', restaurantId: 'rahman-biryani', category: 'Beverages', name: 'Sweet Lassi', bengaliName: 'মিষ্টি লাচ্ছি', description: 'Chilled whipped curd drink sweetened with sugar and rosewater.', price: 95, image: IMG.drink, isVeg: true },
+  { id: 'rb-sample-17', restaurantId: 'rahman-biryani', category: 'Beverages', name: 'Special Firni Cup', bengaliName: 'স্পেশাল ফিরনি', description: 'Creamy chilled rice pudding.', price: 80, image: IMG.dessert1, isVeg: true },
+  { id: 'rb-sample-18', restaurantId: 'rahman-biryani', category: 'Beverages', name: 'Tetul Achar Drink (Labang)', bengaliName: 'তেঁতুলের শরবত', description: 'Tangy tamarind and roasted cumin refresher.', price: 65, image: IMG.drink, isVeg: true },
+  { id: 'rb-sample-19', restaurantId: 'rahman-biryani', category: 'Beverages', name: 'Mineral Water (500ml)', bengaliName: 'মিনারেল ওয়াটার (৫০০ মিলি)', description: 'Chilled bottled drinking water.', price: 25, image: IMG.drink, isVeg: true },
+
+  // 7. TEHARI GHAR (19 sample items)
+  { id: 'tg-sample-01', restaurantId: 'tehari-ghar', category: 'Beef Tehari', name: 'Beef Tehari (Half)', bengaliName: 'বিফ তেহারি (হাফ)', description: 'Half plate of mustard-oil beef tehari with green chili aroma.', price: 195, image: IMG.biryani2 },
+  { id: 'tg-sample-02', restaurantId: 'tehari-ghar', category: 'Beef Tehari', name: 'Special Beef Tehari with Egg', bengaliName: 'ডিম সহ স্পেশাল বিফ তেহারি', description: 'Full beef tehari served with boiled egg and pickled chili.', price: 280, image: IMG.biryani2, isPopular: true },
+  { id: 'tg-sample-03', restaurantId: 'tehari-ghar', category: 'Beef Tehari', name: 'Mutton Tehari', bengaliName: 'খাসির তেহারি', description: 'Tender mutton cubes cooked in fragrant mustard oil and chinigura rice.', price: 330, image: IMG.biryani2 },
+  { id: 'tg-sample-04', restaurantId: 'tehari-ghar', category: 'Beef Tehari', name: 'Chicken Tehari', bengaliName: 'চিকেন তেহারি', description: 'Light and aromatic chicken tehari with whole green chilies.', price: 230, image: IMG.biryani1 },
+  { id: 'tg-sample-05', restaurantId: 'tehari-ghar', category: 'Beef Tehari', name: 'Family Beef Tehari Box (3 Persons)', bengaliName: 'ফ্যামিলি বিফ তেহারি বক্স (৩ জন)', description: 'Three full portions of Old Dhaka beef tehari with salad and borhani.', price: 760, image: IMG.biryani2 },
+  { id: 'tg-sample-06', restaurantId: 'tehari-ghar', category: 'Beef Tehari', name: 'Beef Khichuri Combo', bengaliName: 'বিফ খিচুড়ি কম্বো', description: 'Bhuna khichuri served with rich beef curry and chutney.', price: 290, image: IMG.biryani2 },
+  { id: 'tg-sample-07', restaurantId: 'tehari-ghar', category: 'Sides', name: 'Shami Kabab (2 Pcs)', bengaliName: 'শামি কাবাব (২ পিস)', description: 'Pan-fried spiced beef and lentil patties.', price: 130, image: IMG.kabab },
+  { id: 'tg-sample-08', restaurantId: 'tehari-ghar', category: 'Sides', name: 'Jali Kabab (2 Pcs)', bengaliName: 'জালি কাবাব (২ পিস)', description: 'Egg-coated crispy beef jali kabab.', price: 140, image: IMG.kabab },
+  { id: 'tg-sample-09', restaurantId: 'tehari-ghar', category: 'Sides', name: 'Beef Kala Bhuna Side', bengaliName: 'বিফ কালা ভুনা (সাইড)', description: 'Small bowl of slow-roasted dark spiced beef.', price: 210, image: IMG.meatFeast, isSpicy: true },
+  { id: 'tg-sample-10', restaurantId: 'tehari-ghar', category: 'Sides', name: 'Extra Egg Korma', bengaliName: 'এক্সট্রা ডিমের কোরমা', description: 'Single boiled egg in mild spiced gravy.', price: 45, image: IMG.roast },
+  { id: 'tg-sample-11', restaurantId: 'tehari-ghar', category: 'Sides', name: 'Jalpai Achar Cup', bengaliName: 'জলপাই আচার', description: 'Tangy Bangladeshi olive pickle.', price: 40, image: IMG.biryani2, isVeg: true },
+  { id: 'tg-sample-12', restaurantId: 'tehari-ghar', category: 'Sides', name: 'Green Chili & Onion Salad', bengaliName: 'কাঁচা মরিচ ও পেঁয়াজের সালাদ', description: 'Crisp sliced onion, cucumber, and fresh green chilies.', price: 40, image: IMG.biryani2, isVeg: true },
+  { id: 'tg-sample-13', restaurantId: 'tehari-ghar', category: 'Sides', name: 'Chicken Roast Quarter', bengaliName: 'চিকেন রোস্ট কোয়ার্টার', description: 'Classic ghee-braised chicken roast.', price: 170, image: IMG.roast },
+  { id: 'tg-sample-14', restaurantId: 'tehari-ghar', category: 'Drinks', name: 'House Special Borhani', bengaliName: 'হাউস স্পেশাল বোরহানি', description: 'Chilled spiced mint yogurt drink.', price: 70, image: IMG.drink, isVeg: true },
+  { id: 'tg-sample-15', restaurantId: 'tehari-ghar', category: 'Drinks', name: 'Borhani (500ml)', bengaliName: 'বোরহানি (৫০০ মিলি)', description: 'Half-litre bottle of chilled house borhani.', price: 130, image: IMG.drink, isVeg: true },
+  { id: 'tg-sample-16', restaurantId: 'tehari-ghar', category: 'Drinks', name: 'Mint Lemon Cooler', bengaliName: 'মিন্ট লেমন কুলার', description: 'Freshly squeezed lemon juice with crushed mint.', price: 85, image: IMG.drink, isVeg: true },
+  { id: 'tg-sample-17', restaurantId: 'tehari-ghar', category: 'Drinks', name: 'Sweet Doi Cup', bengaliName: 'মিষ্টি দই কাপ', description: 'Traditional caramelized sweet yogurt cup.', price: 75, image: IMG.dessert1, isVeg: true },
+  { id: 'tg-sample-18', restaurantId: 'tehari-ghar', category: 'Drinks', name: 'Shahi Firni', bengaliName: 'শাহী ফিরনি', description: 'Chilled creamy rice dessert.', price: 85, image: IMG.dessert1, isVeg: true },
+  { id: 'tg-sample-19', restaurantId: 'tehari-ghar', category: 'Drinks', name: 'Jeera Pani', bengaliName: 'জিরা পানি', description: 'Spiced roasted cumin digestive drink.', price: 60, image: IMG.drink, isVeg: true },
+
+  // 8. STAR KABAB & RESTAURANT (19 sample items)
+  { id: 'sk-sample-01', restaurantId: 'star-kabab', category: 'Kababs & Grills', name: 'Beef Shik Kabab (2 Skewers)', bengaliName: 'বিফ শিক কাবাব', description: 'Charcoal-grilled minced beef skewers seasoned with herbs and cumin.', price: 260, image: IMG.kabab, isPopular: true },
+  { id: 'sk-sample-02', restaurantId: 'star-kabab', category: 'Kababs & Grills', name: 'Chicken Reshmi Kabab', bengaliName: 'চিকেন রেশমি কাবাব', description: 'Silky marinated boneless chicken skewers grilled over hot coals.', price: 280, image: IMG.kabab },
+  { id: 'sk-sample-03', restaurantId: 'star-kabab', category: 'Kababs & Grills', name: 'Beef Boti Kabab', bengaliName: 'বিফ বটি কাবাব', description: 'Succulent marinated beef cubes roasted on skewers.', price: 290, image: IMG.kabab, isSpicy: true },
+  { id: 'sk-sample-04', restaurantId: 'star-kabab', category: 'Kababs & Grills', name: 'Chicken Hariyali Kabab', bengaliName: 'চিকেন হারিয়ালি কাবাব', description: 'Green herb, mint, and coriander marinated grilled chicken.', price: 270, image: IMG.kabab },
+  { id: 'sk-sample-05', restaurantId: 'star-kabab', category: 'Kababs & Grills', name: 'Mutton Chap Grill', bengaliName: 'মাটন চাপ গ্রিল', description: 'Flat-tenderized spiced mutton chop seared on hot tawa.', price: 310, image: IMG.meatFeast, isSpicy: true },
+  { id: 'sk-sample-06', restaurantId: 'star-kabab', category: 'Kababs & Grills', name: 'Tandoori Chicken (Half)', bengaliName: 'তন্দুরি চিকেন (হাফ)', description: 'Clay-oven roasted spiced half chicken with chutney.', price: 320, image: IMG.roast, isSpicy: true },
+  { id: 'sk-sample-07', restaurantId: 'star-kabab', category: 'Naan & Roti', name: 'Butter Naan', bengaliName: 'বাটার নান', description: 'Soft tandoori naan glazed with melted butter.', price: 55, image: IMG.kabab, isVeg: true },
+  { id: 'sk-sample-08', restaurantId: 'star-kabab', category: 'Naan & Roti', name: 'Garlic Naan', bengaliName: 'গার্লিক নান', description: 'Tandoor naan topped with minced garlic and coriander.', price: 65, image: IMG.kabab, isVeg: true },
+  { id: 'sk-sample-09', restaurantId: 'star-kabab', category: 'Naan & Roti', name: 'Special Mughlai Paratha', bengaliName: 'স্পেশাল মোগলাই পরোটা', description: 'Flaky pan-fried paratha stuffed with spiced egg and minced meat.', price: 150, image: IMG.kabab },
+  { id: 'sk-sample-10', restaurantId: 'star-kabab', category: 'Naan & Roti', name: 'Laccha Paratha', bengaliName: 'লাচ্ছা পরোটা', description: 'Multi-layered crisp flaky flatbread.', price: 50, image: IMG.kabab, isVeg: true },
+  { id: 'sk-sample-11', restaurantId: 'star-kabab', category: 'Mains', name: 'Mutton Nehari (Morning/Evening)', bengaliName: 'খাসির নেহারি', description: 'Slow-simmered mutton shank stew infused with ginger and bone marrow.', price: 340, image: IMG.meatFeast, isPopular: true },
+  { id: 'sk-sample-12', restaurantId: 'star-kabab', category: 'Mains', name: 'Shahi Haleem (Bowl)', bengaliName: 'শাহী হালিম', description: 'Rich slow-cooked wheat, lentils, and shredded beef topped with fried onion.', price: 240, image: IMG.meatFeast },
+  { id: 'sk-sample-13', restaurantId: 'star-kabab', category: 'Mains', name: 'Chicken Tikka Masala', bengaliName: 'চিকেন টিক্কা মাসালা', description: 'Charred chicken tikka simmered in spiced tomato cream gravy.', price: 310, image: IMG.roast },
+  { id: 'sk-sample-14', restaurantId: 'star-kabab', category: 'Mains', name: 'Star Special Kacchi Biryani', bengaliName: 'স্টার স্পেশাল কাচ্চি বিরিয়ানি', description: 'Classic Star Kabab basmati mutton kacchi.', price: 390, image: IMG.biryani1 },
+  { id: 'sk-sample-15', restaurantId: 'star-kabab', category: 'Mains', name: 'Beef Khichuri Special', bengaliName: 'স্পেশাল বিফ খিচুড়ি', description: 'Traditional dhakaiya khichuri with beef curry.', price: 280, image: IMG.biryani2 },
+  { id: 'sk-sample-16', restaurantId: 'star-kabab', category: 'Dessert & Falooda', name: 'Kashmiri Falooda', bengaliName: 'কাশ্মীরি ফালুদা', description: 'Layered rose milk, vermicelli, basil seeds, fruits, and kulfi.', price: 185, image: IMG.dessert1, isVeg: true },
+  { id: 'sk-sample-17', restaurantId: 'star-kabab', category: 'Dessert & Falooda', name: 'Malai Kulfi', bengaliName: 'মালাই কুলফি', description: 'Dense pistachio and cardamom traditional ice cream.', price: 110, image: IMG.dessert1, isVeg: true },
+  { id: 'sk-sample-18', restaurantId: 'star-kabab', category: 'Dessert & Falooda', name: 'Shahi Malai Tea', bengaliName: 'শাহী মালাই চা', description: 'Strong spiced milk tea crowned with thick clotted cream.', price: 65, image: IMG.drink, isVeg: true },
+  { id: 'sk-sample-19', restaurantId: 'star-kabab', category: 'Dessert & Falooda', name: 'Sweet Yogurt Lassi', bengaliName: 'মিষ্টি দই লাচ্ছি', description: 'Thick creamy yogurt lassi.', price: 105, image: IMG.drink, isVeg: true },
+
+  // 9. MEZBAN BARI (19 sample items)
+  { id: 'mb-sample-01', restaurantId: 'mezban-bari', category: 'Mezban Specials', name: 'Chittagong Mezbani Beef', bengaliName: 'চট্টগ্রামের মেজবানি গোশত', description: 'Authentic slow-cooked Chattogram mezbani beef with aromatic spices.', price: 390, image: IMG.meatFeast, isSpicy: true, isPopular: true },
+  { id: 'mb-sample-02', restaurantId: 'mezban-bari', category: 'Mezban Specials', name: 'Mutton Mezbani Curry', bengaliName: 'খাসির মেজবানি মাংস', description: 'Rich bone-in mutton cooked in traditional Chattogram mezbani masala.', price: 440, image: IMG.meatFeast, isSpicy: true },
+  { id: 'mb-sample-03', restaurantId: 'mezban-bari', category: 'Mezban Specials', name: 'Mezban Feast Platter (1 Person)', bengaliName: 'মেজবান ফিস্ট প্ল্যাটার', description: 'Steamed rice, mezbani beef, chana dal, and nolar jhol.', price: 480, image: IMG.biryani2, isPopular: true },
+  { id: 'mb-sample-04', restaurantId: 'mezban-bari', category: 'Mezban Specials', name: 'Rupchanda Fish Fry', bengaliName: 'রূপচাঁদা মাছ ভাজা', description: 'Whole pomfret marinated in turmeric, chili, and mustard oil, pan-crisped.', price: 460, image: IMG.roast, isSpicy: true },
+  { id: 'mb-sample-05', restaurantId: 'mezban-bari', category: 'Mezban Specials', name: 'Loitta Shutki Bhuna', bengaliName: 'লইট্টা শুঁটকি ভুনা', description: 'Traditional Chattogram Bombay duck dry fish bhuna with garlic and chili.', price: 240, image: IMG.meatFeast, isSpicy: true },
+  { id: 'mb-sample-06', restaurantId: 'mezban-bari', category: 'Mezban Specials', name: 'Deshi Chicken Curry', bengaliName: 'দেশি মুরগির ঝোল', description: 'Homestyle spiced country chicken curry with potatoes.', price: 290, image: IMG.roast },
+  { id: 'mb-sample-07', restaurantId: 'mezban-bari', category: 'Daal & Nola', name: 'Chana Daal with Beef Bone', bengaliName: 'গরুর হাড় দিয়ে বুটের ডাল', description: 'Hearty Bengal gram lentil stew simmered with beef bones.', price: 190, image: IMG.meatFeast },
+  { id: 'mb-sample-08', restaurantId: 'mezban-bari', category: 'Daal & Nola', name: 'Nolar Jhol (Beef Marrow Soup)', bengaliName: 'নলার ঝোল', description: 'Classic thin spicy beef bone marrow broth from Chattogram.', price: 220, image: IMG.meatFeast, isSpicy: true },
+  { id: 'mb-sample-09', restaurantId: 'mezban-bari', category: 'Daal & Nola', name: 'Kalai Daal Special', bengaliName: 'স্পেশাল কালাই ডাল', description: 'Earthy black gram lentil tempered with garlic and dried red chili.', price: 110, image: IMG.biryani2, isVeg: true },
+  { id: 'mb-sample-10', restaurantId: 'mezban-bari', category: 'Daal & Nola', name: 'Beef Boot Daal Combo', bengaliName: 'বিফ বুটের ডাল কম্বো', description: 'Mezbani beef paired with spiced chana dal.', price: 320, image: IMG.meatFeast },
+  { id: 'mb-sample-11', restaurantId: 'mezban-bari', category: 'Rice & Bread', name: 'Steamed Plain Rice (Miniket)', bengaliName: 'সাদা ভাত (মিনিকেট)', description: 'Fluffy steamed white rice portion.', price: 75, image: IMG.biryani2, isVeg: true },
+  { id: 'mb-sample-12', restaurantId: 'mezban-bari', category: 'Rice & Bread', name: 'Chinigura Ghee Polao', bengaliName: 'চিনিগুঁড়া ঘি পোলাও', description: 'Fragrant polao cooked with pure ghee.', price: 150, image: IMG.biryani2, isVeg: true },
+  { id: 'mb-sample-13', restaurantId: 'mezban-bari', category: 'Rice & Bread', name: 'Chitoi Pitha (3 Pcs)', bengaliName: 'চিতই পিঠা (৩ পিস)', description: 'Traditional steamed rice cakes served with shutki and mustard bhorta.', price: 110, image: IMG.kabab, isVeg: true },
+  { id: 'mb-sample-14', restaurantId: 'mezban-bari', category: 'Rice & Bread', name: 'Ruti / Chapati (2 Pcs)', bengaliName: 'আটার রুটি (২ পিস)', description: 'Soft hand-rolled whole wheat flatbreads.', price: 45, image: IMG.kabab, isVeg: true },
+  { id: 'mb-sample-15', restaurantId: 'mezban-bari', category: 'Rice & Bread', name: 'Assorted Bhorta Platter', bengaliName: 'ভর্তা প্ল্যাটার', description: 'Aloo, begun, dal, and coriander bhorta trio.', price: 120, image: IMG.biryani2, isVeg: true },
+  { id: 'mb-sample-16', restaurantId: 'mezban-bari', category: 'Drinks', name: 'Mezbani Borhani', bengaliName: 'মেজবানি বোরহানি', description: 'Chilled spiced yogurt drink.', price: 75, image: IMG.drink, isVeg: true },
+  { id: 'mb-sample-17', restaurantId: 'mezban-bari', category: 'Drinks', name: 'Kacha Aam Sharbat', bengaliName: 'কাঁচা আমের শরবত', description: 'Tangy green mango cooler with black salt and chili.', price: 95, image: IMG.drink, isVeg: true },
+  { id: 'mb-sample-18', restaurantId: 'mezban-bari', category: 'Drinks', name: 'Bel Sharbat (Wood Apple)', bengaliName: 'বেলের শরবত', description: 'Traditional chilled wood apple drink.', price: 110, image: IMG.drink, isVeg: true },
+  { id: 'mb-sample-19', restaurantId: 'mezban-bari', category: 'Drinks', name: 'Doi & Gur Dessert', bengaliName: 'দই ও গুড় ডেজার্ট', description: 'Sweet curd drizzled with date palm jaggery.', price: 95, image: IMG.dessert1, isVeg: true },
+
+  // 10. SWEET DREAMS MISHTI & BAKERY (19 sample items)
+  { id: 'sw-sample-01', restaurantId: 'sweet-dreams', category: 'Traditional Mishti', name: 'Spongy Rosogolla (6 Pcs)', bengaliName: 'স্পঞ্জ রসগোল্লা (৬ পিস)', description: 'Light airy chhana balls soaked in clear rose-scented sugar syrup.', price: 190, image: IMG.dessert1, isVeg: true, isPopular: true },
+  { id: 'sw-sample-02', restaurantId: 'sweet-dreams', category: 'Traditional Mishti', name: 'Kalo Jam (6 Pcs)', bengaliName: 'কালোজাম (৬ পিস)', description: 'Deep-caramelized mawa and chhana dumplings rolled in khoya.', price: 220, image: IMG.dessert2, isVeg: true },
+  { id: 'sw-sample-03', restaurantId: 'sweet-dreams', category: 'Traditional Mishti', name: 'Deshi Ghee Chomchom (6 Pcs)', bengaliName: 'দেশি ঘিয়ের চমচম (৬ পিস)', description: 'Porabari-style rich oval chhana sweets coated with mawa.', price: 240, image: IMG.dessert1, isVeg: true },
+  { id: 'sw-sample-04', restaurantId: 'sweet-dreams', category: 'Traditional Mishti', name: 'Kancha Golla (500g)', bengaliName: 'কাঁচাগোল্লা (৫০০ গ্রাম)', description: 'Natore-style melt-in-mouth fresh chhana and cardamom truffles.', price: 360, image: IMG.dessert1, isVeg: true, isPopular: true },
+  { id: 'sw-sample-05', restaurantId: 'sweet-dreams', category: 'Traditional Mishti', name: 'Malai Chop (4 Pcs)', bengaliName: 'মালাই চপ (৪ পিস)', description: 'Stuffed chhana discs layered with thick saffron malai cream.', price: 260, image: IMG.dessert2, isVeg: true },
+  { id: 'sw-sample-06', restaurantId: 'sweet-dreams', category: 'Traditional Mishti', name: 'Motichoor Laddu (500g)', bengaliName: 'মতিচুর লাড্ডু (৫০০ গ্রাম)', description: 'Fine boondi pearls cooked in pure ghee with melon seeds and saffron.', price: 310, image: IMG.dessert1, isVeg: true },
+  { id: 'sw-sample-07', restaurantId: 'sweet-dreams', category: 'Traditional Mishti', name: 'Mawa Sondesh Box (500g)', bengaliName: 'মাওয়া সন্দেশ বক্স', description: 'Delicate hand-pressed milk fudge squares with pistachio.', price: 380, image: IMG.dessert1, isVeg: true },
+  { id: 'sw-sample-08', restaurantId: 'sweet-dreams', category: 'Yogurt & Doi', name: 'Bogura Shahi Mishti Doi (1kg)', bengaliName: 'বগুড়ার শাহী মিষ্টি দই (১ কেজি)', description: 'Authentic earthen-pot caramelized sweet yogurt from Bogura.', price: 340, image: IMG.dessert1, isVeg: true, isPopular: true },
+  { id: 'sw-sample-09', restaurantId: 'sweet-dreams', category: 'Yogurt & Doi', name: 'Bogura Mishti Doi (500g)', bengaliName: 'বগুড়ার মিষ্টি দই (৫০০ গ্রাম)', description: 'Half-kilo clay pot of rich caramelized sweet curd.', price: 185, image: IMG.dessert1, isVeg: true },
+  { id: 'sw-sample-10', restaurantId: 'sweet-dreams', category: 'Yogurt & Doi', name: 'Plain Tok Doi (500g)', bengaliName: 'টক দই (৫০০ গ্রাম)', description: 'Fresh probiotic sour curd for cooking or lassi.', price: 145, image: IMG.dessert1, isVeg: true },
+  { id: 'sw-sample-11', restaurantId: 'sweet-dreams', category: 'Yogurt & Doi', name: 'Nolen Gur Doi (500g)', bengaliName: 'নলেন গুড়ের দই (৫০০ গ্রাম)', description: 'Winter special sweet yogurt infused with date palm jaggery.', price: 220, image: IMG.dessert1, isVeg: true },
+  { id: 'sw-sample-12', restaurantId: 'sweet-dreams', category: 'Yogurt & Doi', name: 'Kheer Payesh Cup', bengaliName: 'ক্ষীর পায়েস কাপ', description: 'Slow-cooked milk and chinigura rice pudding with raisins.', price: 95, image: IMG.dessert1, isVeg: true },
+  { id: 'sw-sample-13', restaurantId: 'sweet-dreams', category: 'Snacks', name: 'Deshi Ghee Singara (4 Pcs)', bengaliName: 'দেশি ঘিয়ের সিঙ্গারা (৪ পিস)', description: 'Flaky triangular pastries stuffed with spiced potato and peanuts.', price: 90, image: IMG.kabab, isVeg: true },
+  { id: 'sw-sample-14', restaurantId: 'sweet-dreams', category: 'Snacks', name: 'Crispy Veg Samosa (4 Pcs)', bengaliName: 'ক্রিস্পি ভেজ সমুচা (৪ পিস)', description: 'Crisp thin-crust samosas with spiced vegetable filling.', price: 80, image: IMG.kabab, isVeg: true },
+  { id: 'sw-sample-15', restaurantId: 'sweet-dreams', category: 'Snacks', name: 'Chicken Puff Pastry (2 Pcs)', bengaliName: 'চিকেন প্যাটিস (২ পিস)', description: 'Golden laminated puff pastry filled with creamy pepper chicken.', price: 130, image: IMG.dessert2 },
+  { id: 'sw-sample-16', restaurantId: 'sweet-dreams', category: 'Snacks', name: 'Chocolate Truffle Pastry', bengaliName: 'চকলেট ট্রাফল পেস্ট্রি', description: 'Moist dark chocolate sponge layered with silky ganache.', price: 165, image: IMG.dessert2, isVeg: true },
+  { id: 'sw-sample-17', restaurantId: 'sweet-dreams', category: 'Snacks', name: 'Vanilla Pound Cake (400g)', bengaliName: 'ভ্যানিলা পাউন্ড কেক', description: 'Classic butter bakery tea cake baked fresh daily.', price: 250, image: IMG.dessert2, isVeg: true },
+  { id: 'sw-sample-18', restaurantId: 'sweet-dreams', category: 'Snacks', name: 'Shahi Faluda', bengaliName: 'শাহী ফালুদা', description: 'Chilled rose faluda with jelly, fruits, and vanilla scoop.', price: 175, image: IMG.drink, isVeg: true },
+  { id: 'sw-sample-19', restaurantId: 'sweet-dreams', category: 'Snacks', name: 'Badam Pistachio Milk', bengaliName: 'বাদাম পেস্তা দুধ', description: 'Chilled saffron milk blended with crushed almonds and pistachios.', price: 135, image: IMG.drink, isVeg: true },
+];
+
+export const CATALOG_EXPANSION_ITEMS: MenuItem[] = SAMPLE_DISH_SEEDS.map((seed) => ({
+  id: seed.id,
+  name: seed.name,
+  bengaliName: seed.bengaliName,
+  description: seed.description,
+  price: seed.price,
+  category: seed.category,
+  image: seed.image,
+  rating: 4.7,
+  reviewsCount: 45,
+  isPopular: Boolean(seed.isPopular),
+  isSpicy: Boolean(seed.isSpicy),
+  isVeg: Boolean(seed.isVeg),
+  isAvailable: true,
+  restaurantId: seed.restaurantId,
+  restaurantName: RESTAURANT_NAMES[seed.restaurantId] || 'Restaurant',
+  dataOrigin: 'sample',
+}));

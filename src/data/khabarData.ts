@@ -1,3 +1,5 @@
+import { CATALOG_EXPANSION_ITEMS } from './catalogExpansion';
+
 export interface LocationItem {
   id: string;
   name: string;
@@ -172,6 +174,7 @@ export interface MenuItem {
   sauces?: string[];
   addOns?: AddOnOption[];
   isAvailable?: boolean;
+  dataOrigin?: 'verified' | 'sample';
 }
 
 export interface RestaurantReview {
@@ -776,6 +779,15 @@ export const RESTAURANTS: Restaurant[] = [
     ],
   },
 ];
+
+// Merge clearly labeled sample catalog expansion items into RESTAURANTS
+for (const restaurant of RESTAURANTS) {
+  const existingIds = new Set(restaurant.menuItems.map((m) => m.id));
+  const additions = CATALOG_EXPANSION_ITEMS.filter(
+    (item) => item.restaurantId === restaurant.id && !existingIds.has(item.id)
+  );
+  restaurant.menuItems.push(...additions);
+}
 
 export interface DealItem {
   id: string;
