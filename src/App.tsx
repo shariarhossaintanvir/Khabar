@@ -29,6 +29,7 @@ import { HelpCenterView } from './components/views/HelpCenterView';
 import { AdminDashboardView } from './components/views/AdminDashboardView';
 import { RestaurantPartnerView } from './components/views/RestaurantPartnerView';
 import { RiderDeliveryView } from './components/views/RiderDeliveryView';
+import { ModeratorDashboardView } from './components/views/ModeratorDashboardView';
 
 const MainAppContent: React.FC = () => {
   const {
@@ -44,7 +45,7 @@ const MainAppContent: React.FC = () => {
   } = useKhabar();
 
   const isCustomerPortal =
-    portalMode === 'customer' && !['admin', 'partner', 'rider'].includes(currentView);
+    portalMode === 'customer' && !['admin', 'partner', 'rider', 'moderator'].includes(currentView);
   const isBn = language === 'bn';
 
   const renderCurrentView = () => {
@@ -77,6 +78,8 @@ const MainAppContent: React.FC = () => {
         return <RestaurantPartnerView />;
       case 'rider':
         return <RiderDeliveryView />;
+      case 'moderator':
+        return <ModeratorDashboardView />;
       default:
         return <HomeView />;
     }

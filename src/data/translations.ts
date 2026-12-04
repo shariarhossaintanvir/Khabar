@@ -73,6 +73,7 @@ export interface TranslationStrings {
   adminMode: string;
   kitchenMode: string;
   riderMode: string;
+  moderatorMode: string;
   bangla: string;
   english: string;
   // Extended bilingual UI labels
@@ -173,6 +174,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     adminMode: 'Admin',
     kitchenMode: 'Kitchen partner',
     riderMode: 'Rider',
+    moderatorMode: 'Moderator',
     bangla: 'বাংলা',
     english: 'English',
     navHome: 'Home',
@@ -270,6 +272,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     adminMode: 'অ্যাডমিন',
     kitchenMode: 'কিচেন পার্টনার',
     riderMode: 'রাইডার',
+    moderatorMode: 'মডারেটর',
     bangla: 'বাংলা',
     english: 'English',
     navHome: 'হোম',

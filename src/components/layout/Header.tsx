@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   ChefHat,
   Bike,
+  Shield,
   User,
 } from 'lucide-react';
 import { useKhabar, PortalMode } from '../../context/KhabarContext';
@@ -102,6 +103,12 @@ export const Header: React.FC = () => {
       badge: isBn ? 'কুরিয়ার' : 'Courier',
     },
     {
+      mode: 'moderator',
+      label: t.moderatorMode,
+      icon: <Shield className="w-4 h-4 stroke-[1.5] text-ink-muted" />,
+      badge: isBn ? 'রিভিউ' : 'Moderation',
+    },
+    {
       mode: 'admin',
       label: t.adminMode,
       icon: <LayoutDashboard className="w-4 h-4 stroke-[1.5] text-ink-muted" />,
@@ -159,7 +166,9 @@ export const Header: React.FC = () => {
                       ? t.kitchenMode
                       : portalMode === 'rider'
                         ? t.riderMode
-                        : t.adminMode}
+                  : portalMode === 'moderator'
+                  ? t.moderatorMode
+                          : t.adminMode}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-white/70 stroke-[1.5]" />
               </button>

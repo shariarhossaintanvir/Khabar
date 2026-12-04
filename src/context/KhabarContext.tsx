@@ -73,9 +73,10 @@ export type KhabarView =
   | 'help-center'
   | 'admin'
   | 'partner'
-  | 'rider';
+  | 'rider'
+  | 'moderator';
 
-export type PortalMode = 'customer' | 'admin' | 'partner' | 'rider';
+export type PortalMode = 'customer' | 'admin' | 'partner' | 'rider' | 'moderator';
 
 export interface CartItem {
   id: string;
@@ -319,6 +320,14 @@ interface KhabarContextType {
   updateRecoveredPassword: (newPassword: string) => Promise<{ success: boolean; error?: string; message?: string }>;
   authLinkError: string | null;
   clearAuthLinkError: () => void;
+  refreshSessionPermissions: () => Promise<AuthenticatedUser | null>;
+  grantModeratorRole: (email: string) => Promise<{ success: boolean; error?: string; moderator?: { user_id: string; email: string; name: string } }>;
+  revokeModeratorRole: (userId: string) => Promise<{ success: boolean; error?: string }>;
+  listModerators: () => Promise<{
+    moderators: Array<{ user_id: string; email: string; name: string; granted_at: string }>;
+    auditLogs: Array<{ id: string; target_email: string; role: string; action: 'GRANT' | 'REVOKE'; actor_email: string | null; acted_at: string }>;
+    error?: string;
+  }>;
   logoutUser: () => void;
   savedAddresses: SavedAddress[];
   addSavedAddress: (addr: Omit<SavedAddress, 'id'>) => void;
@@ -487,12 +496,12 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       const params = new URLSearchParams(window.location.search);
       const viewParam = params.get('view') as KhabarView;
-      if (viewParam && !['admin', 'partner', 'rider'].includes(viewParam)) {
-        return viewParam;
-      }
-    } catch { }
-    return 'home';
-  });
+        if (viewParam && !['admin', 'partner', 'rider', 'moderator'].includes(viewParam)) {
+          return viewParam;
+        }
+      } catch { }
+      return 'home';
+    });
 
   useEffect(() => {
     const restoreRestaurantRoute = (event: PopStateEvent) => {
@@ -553,6 +562,17 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         setRoleGateState({ isOpen: true, targetRole: 'RIDER', pendingMode: 'rider' });
+      }
+      return;
+    }
+
+    if (mode === 'moderator') {
+      if (authenticatedUser?.role === 'MODERATOR' || authenticatedUser?.role === 'ADMIN') {
+        setPortalModeState('moderator');
+        setCurrentView('moderator');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        setRoleGateState({ isOpen: true, targetRole: 'MODERATOR', pendingMode: 'moderator' });
       }
       return;
     }
@@ -808,6 +828,8 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       let derivedRole: UserRole = 'CUSTOMER';
       if (roles.includes('ADMIN')) {
         derivedRole = 'ADMIN';
+      } else if (roles.includes('MODERATOR')) {
+        derivedRole = 'MODERATOR';
       } else if (roles.includes('RESTAURANT')) {
         derivedRole = 'RESTAURANT';
       } else if (roles.includes('RIDER')) {
@@ -852,6 +874,21 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         phone: resolvedPhone,
         role: derivedRole,
         isLoggedIn: true,
+      });
+
+      // Immediately revoke privileged portal view if role was downgraded/revoked
+      setPortalModeState((prev) => {
+        const stillAllowed =
+          prev === 'customer' ||
+          derivedRole === 'ADMIN' ||
+          (prev === 'moderator' && derivedRole === 'MODERATOR') ||
+          (prev === 'partner' && derivedRole === 'RESTAURANT') ||
+          (prev === 'rider' && derivedRole === 'RIDER');
+        if (!stillAllowed) {
+          setCurrentView('home');
+          return 'customer';
+        }
+        return prev;
       });
 
       return authUser;
@@ -2148,6 +2185,104 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
+  const refreshSessionPermissions = useCallback(async () => {
+    if (!isSupabaseConfigured() || !supabase) {
+      return null;
+    }
+    const { data: { session } } = await supabase.auth.getSession();
+    return syncSupabaseUser(session);
+  }, [syncSupabaseUser]);
+
+  const grantModeratorRole = async (email: string) => {
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: getAuthUnavailableError() };
+    }
+    if (authenticatedUser?.role !== 'ADMIN') {
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'শুধুমাত্র অ্যাডমিন মডারেটর ভূমিকা দিতে পারেন।'
+          : 'Only administrators can grant Moderator access.',
+      };
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'অনুগ্রহ করে একটি বৈধ ইমেইল ঠিকানা লিখুন।'
+          : 'Please enter a valid account email address.',
+      };
+    }
+    try {
+      const { data, error } = await supabase.rpc('admin_grant_moderator', { target_email: cleanEmail });
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      const row = Array.isArray(data) ? data[0] : data;
+      showToast(
+        language === 'bn'
+          ? `${cleanEmail}-কে মডারেটর অ্যাক্সেস দেওয়া হয়েছে।`
+          : `Moderator access granted to ${cleanEmail}.`
+      );
+      return { success: true, moderator: row };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to grant Moderator role' };
+    }
+  };
+
+  const revokeModeratorRole = async (userId: string) => {
+    if (!isSupabaseConfigured() || !supabase) {
+      return { success: false, error: getAuthUnavailableError() };
+    }
+    if (authenticatedUser?.role !== 'ADMIN') {
+      return {
+        success: false,
+        error: language === 'bn'
+          ? 'শুধুমাত্র অ্যাডমিন মডারেটর ভূমিকা বাতিল করতে পারেন।'
+          : 'Only administrators can revoke Moderator access.',
+      };
+    }
+    try {
+      const { error } = await supabase.rpc('admin_revoke_moderator', { target_user_id: userId });
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      showToast(
+        language === 'bn'
+          ? 'মডারেটর অ্যাক্সেস বাতিল করা হয়েছে।'
+          : 'Moderator access revoked.'
+      );
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to revoke Moderator role' };
+    }
+  };
+
+  const listModerators = async () => {
+    if (!isSupabaseConfigured() || !supabase) {
+      return { moderators: [], auditLogs: [], error: getAuthUnavailableError() };
+    }
+    if (authenticatedUser?.role !== 'ADMIN') {
+      return { moderators: [], auditLogs: [], error: 'Admin access required.' };
+    }
+    try {
+      const [modsRes, logsRes] = await Promise.all([
+        supabase.rpc('admin_list_moderators'),
+        supabase.rpc('admin_list_role_audit_logs'),
+      ]);
+      if (modsRes.error) {
+        return { moderators: [], auditLogs: [], error: modsRes.error.message };
+      }
+      return {
+        moderators: (modsRes.data || []) as Array<{ user_id: string; email: string; name: string; granted_at: string }>,
+        auditLogs: (logsRes.data || []) as Array<{ id: string; target_email: string; role: string; action: 'GRANT' | 'REVOKE'; actor_email: string | null; acted_at: string }>,
+      };
+    } catch (err: any) {
+      return { moderators: [], auditLogs: [], error: err?.message || 'Failed to load moderators' };
+    }
+  };
+
   const logoutUser = async () => {
     if (isSupabaseConfigured() && supabase) {
       try {
@@ -2900,6 +3035,10 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateRecoveredPassword,
         authLinkError,
         clearAuthLinkError,
+        refreshSessionPermissions,
+        grantModeratorRole,
+        revokeModeratorRole,
+        listModerators,
         logoutUser,
         savedAddresses,
         addSavedAddress,

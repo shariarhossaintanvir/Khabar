@@ -5,7 +5,7 @@
 
 import { auditLogger } from './auditLogger';
 
-export type UserRole = 'CUSTOMER' | 'RESTAURANT' | 'RIDER' | 'ADMIN';
+export type UserRole = 'CUSTOMER' | 'RESTAURANT' | 'RIDER' | 'MODERATOR' | 'ADMIN';
 
 export type Permission =
   // Customer Permissions
@@ -38,6 +38,11 @@ export type Permission =
   | 'COMPLETE_DELIVERY_WITH_OTP'
   | 'MANAGE_RIDER_DUTY'
   | 'VIEW_RIDER_EARNINGS'
+
+  // Moderator Permissions (Limited to review queues; no catalog writes, role management, or private customer/order data)
+  | 'MODERATOR_ACCESS_WORKSPACE'
+  | 'MODERATOR_REVIEW_MENU_SUBMISSIONS'
+  | 'MODERATOR_REVIEW_FLAGGED_REVIEWS'
 
   // Super Admin Permissions
   | 'ADMIN_ACCESS_CONSOLE'
@@ -89,9 +94,18 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'MANAGE_RIDER_DUTY',
     'VIEW_RIDER_EARNINGS',
   ],
+  MODERATOR: [
+    'BROWSE_CATALOG',
+    'MODERATOR_ACCESS_WORKSPACE',
+    'MODERATOR_REVIEW_MENU_SUBMISSIONS',
+    'MODERATOR_REVIEW_FLAGGED_REVIEWS',
+  ],
   ADMIN: [
     'BROWSE_CATALOG',
     'PLACE_ORDER',
+    'MODERATOR_ACCESS_WORKSPACE',
+    'MODERATOR_REVIEW_MENU_SUBMISSIONS',
+    'MODERATOR_REVIEW_FLAGGED_REVIEWS',
     'ADMIN_ACCESS_CONSOLE',
     'ADMIN_APPROVE_RESTAURANT',
     'ADMIN_REJECT_RESTAURANT',

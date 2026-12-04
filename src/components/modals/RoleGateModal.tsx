@@ -48,6 +48,12 @@ const ROLE_META: Record<
     subtitleEn: 'Sign in with your registered Khabar Rider account',
     subtitleBn: 'আপনার নিবন্ধিত খাবার রাইডার অ্যাকাউন্ট দিয়ে প্রবেশ করুন',
   },
+  MODERATOR: {
+    titleEn: 'Moderation Workspace',
+    titleBn: 'মডারেশন ওয়ার্কস্পেস',
+    subtitleEn: 'Sign in with an authorized Moderator or Admin account',
+    subtitleBn: 'অনুমোদিত মডারেটর বা অ্যাডমিন অ্যাকাউন্ট দিয়ে সাইন ইন করুন',
+  },
   CUSTOMER: {
     titleEn: 'Customer Sign In',
     titleBn: 'কাস্টমার সাইন ইন',

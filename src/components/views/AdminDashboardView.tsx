@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   Bike,
@@ -48,6 +48,9 @@ export const AdminDashboardView: React.FC = () => {
     authenticatedUser,
     setPortalMode,
     language,
+    grantModeratorRole,
+    revokeModeratorRole,
+    listModerators,
     orders,
     updateOrderStatus,
     cancelOrder,
@@ -90,6 +93,34 @@ export const AdminDashboardView: React.FC = () => {
   const [suiteResult, setSuiteResult] = useState<{ passed: number; failed: number } | null>(null);
   const [runningSuite, setRunningSuite] = useState(false);
 
+  const [moderatorEmail, setModeratorEmail] = useState('');
+  const [moderators, setModerators] = useState<Array<{ user_id: string; email: string; name: string; granted_at: string }>>([]);
+  const [roleAuditLogs, setRoleAuditLogs] = useState<Array<{ id: string; target_email: string; role: string; action: 'GRANT' | 'REVOKE'; actor_email: string | null; acted_at: string }>>([]);
+  const [modLoading, setModLoading] = useState(false);
+  const [modError, setModError] = useState<string | null>(null);
+
+  const loadModerators = async () => {
+    setModLoading(true);
+    setModError(null);
+    try {
+      const res = await listModerators();
+      if (res.error) {
+        setModError(res.error);
+      } else {
+        setModerators(res.moderators);
+        setRoleAuditLogs(res.auditLogs);
+      }
+    } finally {
+      setModLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeNav === 'moderators') {
+      loadModerators();
+    }
+  }, [activeNav]);
+
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
     title: string;
@@ -122,6 +153,7 @@ export const AdminDashboardView: React.FC = () => {
     { id: 'coupons', label: 'Vouchers', icon: <Tag className="w-4 h-4" /> },
     { id: 'payments', label: 'Payments', icon: <CreditCard className="w-4 h-4" /> },
     { id: 'support', label: 'Support tickets', icon: <MessageSquare className="w-4 h-4" /> },
+    { id: 'moderators', label: language === 'bn' ? 'মডারেটর' : 'Moderators', icon: <ShieldCheck className="w-4 h-4" /> },
     { id: 'security-audit', label: 'Security & audit', icon: <ShieldCheck className="w-4 h-4" /> },
   ];
 
@@ -878,6 +910,133 @@ export const AdminDashboardView: React.FC = () => {
       )}
 
       {/* SECURITY & AUDIT */}
+      {activeNav === 'moderators' && (
+        <div className="space-y-6">
+          <div className="bg-surface border border-border rounded-2xl p-6 space-y-4">
+            <div>
+              <h3 className="font-display font-bold text-base text-ink">
+                {language === 'bn' ? 'মডারেটর অ্যাক্সেস পরিচালনা' : 'Moderator Access Management'}
+              </h3>
+              <p className="text-xs text-ink-muted mt-1">
+                {language === 'bn'
+                  ? 'শুধুমাত্র অ্যাডমিন নিবন্ধিত অ্যাকাউন্টে মডারেটর ভূমিকা দিতে বা বাতিল করতে পারেন। প্রতিটি পরিবর্তন অডিট লগে সংরক্ষিত হয়।'
+                  : 'Only Admins can grant or revoke the limited MODERATOR role for existing accounts. Every change is recorded in the role audit log.'}
+              </p>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setModError(null);
+                setModLoading(true);
+                try {
+                  const res = await grantModeratorRole(moderatorEmail);
+                  if (!res.success) {
+                    setModError(res.error || 'Failed to grant Moderator role');
+                  } else {
+                    setModeratorEmail('');
+                    await loadModerators();
+                  }
+                } finally {
+                  setModLoading(false);
+                }
+              }}
+              className="flex flex-col sm:flex-row gap-2"
+            >
+              <input
+                type="email"
+                value={moderatorEmail}
+                onChange={(e) => setModeratorEmail(e.target.value)}
+                placeholder={language === 'bn' ? 'ব্যবহারকারীর ইমেইল লিখুন...' : 'Enter user email to grant Moderator...'}
+                required
+                className="flex-1 px-3.5 py-2.5 rounded-xl border border-border bg-surface-warm text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/30 focus:border-brand-600"
+              />
+              <button
+                type="submit"
+                disabled={modLoading}
+                className="px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition-colors disabled:opacity-50"
+              >
+                {language === 'bn' ? 'মডারেটর যুক্ত করুন' : 'Grant Moderator'}
+              </button>
+            </form>
+
+            {modError && (
+              <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+                {modError}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold text-ink uppercase tracking-wider">
+                {language === 'bn' ? 'সক্রিয় মডারেটর' : 'Active Moderators'} ({moderators.length})
+              </h4>
+              {moderators.length === 0 ? (
+                <p className="text-xs text-ink-muted py-3">
+                  {language === 'bn' ? 'কোনো সক্রিয় মডারেটর নেই।' : 'No active moderators assigned.'}
+                </p>
+              ) : (
+                <div className="divide-y divide-border border border-border rounded-xl overflow-hidden">
+                  {moderators.map((m) => (
+                    <div key={m.user_id} className="p-3 flex items-center justify-between gap-3 bg-surface">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink truncate">{m.name}</p>
+                        <p className="text-xs text-ink-muted truncate">{m.email}</p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={modLoading}
+                        onClick={async () => {
+                          setModLoading(true);
+                          const res = await revokeModeratorRole(m.user_id);
+                          if (!res.success) {
+                            setModError(res.error || 'Failed to revoke Moderator role');
+                            setModLoading(false);
+                          } else {
+                            await loadModerators();
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition-colors disabled:opacity-50"
+                      >
+                        {language === 'bn' ? 'বাতিল করুন' : 'Revoke'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-surface border border-border rounded-2xl p-6 space-y-3">
+            <h4 className="text-xs font-bold text-ink uppercase tracking-wider">
+              {language === 'bn' ? 'রোল পরিবর্তনের অডিট লগ' : 'Role Grant / Revoke Audit Log'}
+            </h4>
+            {roleAuditLogs.length === 0 ? (
+              <p className="text-xs text-ink-muted">
+                {language === 'bn' ? 'এখনো কোনো রোল পরিবর্তন রেকর্ড হয়নি।' : 'No role changes recorded yet.'}
+              </p>
+            ) : (
+              <div className="divide-y divide-border border border-border rounded-xl overflow-hidden text-xs">
+                {roleAuditLogs.map((log) => (
+                  <div key={log.id} className="p-3 flex flex-wrap items-center justify-between gap-2 bg-surface">
+                    <div>
+                      <span className={`inline-block px-2 py-0.5 rounded font-bold mr-2 ${log.action === 'GRANT' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                        {log.action}
+                      </span>
+                      <span className="font-semibold text-ink">{log.role}</span>
+                      <span className="text-ink-muted"> → {log.target_email || 'Unknown'}</span>
+                    </div>
+                    <div className="text-ink-muted">
+                      {log.actor_email ? `by ${log.actor_email} · ` : ''}
+                      {new Date(log.acted_at).toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {activeNav === 'security-audit' && (
         <div className="space-y-5">
           <div className="rounded-2xl border border-border bg-surface-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
