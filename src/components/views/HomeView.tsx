@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Search,
   ArrowRight,
@@ -21,6 +21,7 @@ import { FoodImage } from '../common/FoodImage';
 import { SearchSuggestionsDropdown } from '../common/SearchSuggestionsDropdown';
 import { useCatalogSearch } from '../../hooks/useCatalogSearch';
 import { getRestockDisplayState, useNowTick } from '../../utils/restockTiming';
+import { rankTopRestaurants } from '../../utils/topRestaurants';
 
 export const HomeView: React.FC = () => {
   const {
@@ -36,6 +37,7 @@ export const HomeView: React.FC = () => {
     t,
     language,
     restaurants,
+    verifiedReviewAggregates,
   } = useKhabar();
 
   const [budgetTab, setBudgetTab] = useState<150 | 250 | 350>(250);
@@ -59,6 +61,10 @@ export const HomeView: React.FC = () => {
   };
 
   const popularRestaurants = restaurants.filter((r) => r.isPopular).slice(0, 8);
+  const topRestaurants = useMemo(
+    () => rankTopRestaurants(restaurants, verifiedReviewAggregates),
+    [restaurants, verifiedReviewAggregates]
+  );
   const featuredKitchen = restaurants.find((r) => r.id === 'kacchi-bhai') || restaurants[0];
   const popularFoodItems: MenuItem[] = restaurants
     .flatMap((r) => r.menuItems)
@@ -308,6 +314,44 @@ export const HomeView: React.FC = () => {
         </div>
       </section>
 
+      {/* TOP RESTAURANTS (Shown only when verified review aggregates qualify) */}
+      {topRestaurants.length > 0 && (
+        <section
+          data-testid="top-restaurants-section"
+          className="max-w-7xl mx-auto px-4 sm:px-6 pt-2 pb-4 sm:py-6 lg:py-8"
+        >
+          <div className="flex items-end justify-between gap-3 mb-3 sm:mb-4">
+            <div>
+              <h2
+                lang={isBn ? 'bn' : 'en'}
+                className={`font-heading-display heading-4 text-ink ${isBn ? 'font-bengali-heading' : ''}`}
+              >
+                {isBn ? 'সেরা রেস্তোরাঁ' : 'Top Restaurants'}
+              </h2>
+              <p className={`caption-4 sm:body-6 text-ink-muted mt-0.5 hidden sm:block ${isBn ? 'font-bengali' : ''}`}>
+                {isBn
+                  ? 'যাচাইকৃত গ্রাহক রিভিউ অনুযায়ী শীর্ষ তালিকা'
+                  : 'Ranked by verified customer reviews'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigateTo('restaurants')}
+              className="caption-4 sm:body-5 text-brand-700 hover:text-brand-800 inline-flex items-center gap-1 shrink-0 h-8 transition-colors duration-300 ease-craft"
+            >
+              <span>{t.seeAllRestaurants}</span>
+              <ChevronRight className="w-4 h-4 stroke-[1.5]" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            {topRestaurants.map((entry) => (
+              <RestaurantCard key={entry.restaurant.id} restaurant={entry.restaurant} />
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* 4. POPULAR DISHES */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="flex items-end justify-between gap-3 mb-4">
@@ -387,11 +431,10 @@ export const HomeView: React.FC = () => {
                     type="button"
                     disabled={food.isAvailable === false}
                     onClick={() => openFoodModal(food, parentRest)}
-                    className={`inline-flex items-center gap-1 px-3 h-9 rounded-lg caption-3 border transition-colors duration-300 ease-craft ${
-                      food.isAvailable === false
+                    className={`inline-flex items-center gap-1 px-3 h-9 rounded-lg caption-3 border transition-colors duration-300 ease-craft ${food.isAvailable === false
                         ? 'bg-surface-100 text-ink-muted border-ink/10 cursor-not-allowed opacity-60'
                         : 'bg-surface-50 hover:bg-brand-600 text-brand-700 hover:text-white active:scale-[0.98] border-brand-200 hover:border-brand-600'
-                    }`}
+                      }`}
                   >
                     {food.isAvailable === false ? (
                       <span>{isBn ? 'শেষ' : 'Sold out'}</span>
@@ -551,11 +594,10 @@ export const HomeView: React.FC = () => {
                   type="button"
                   disabled={item.isAvailable === false}
                   onClick={() => openFoodModal(item, parentRest)}
-                  className={`px-3 h-9 rounded-lg caption-3 shrink-0 transition-colors duration-300 ease-craft ${
-                    item.isAvailable === false
+                  className={`px-3 h-9 rounded-lg caption-3 shrink-0 transition-colors duration-300 ease-craft ${item.isAvailable === false
                       ? 'bg-surface-100 text-ink-muted border border-ink/10 cursor-not-allowed opacity-60'
                       : 'bg-charcoal-900 hover:bg-charcoal-800 active:scale-[0.98] text-white'
-                  }`}
+                    }`}
                 >
                   {item.isAvailable === false ? (isBn ? 'শেষ' : 'Sold out') : t.addToBag}
                 </button>

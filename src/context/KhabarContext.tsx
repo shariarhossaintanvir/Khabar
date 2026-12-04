@@ -1,4 +1,8 @@
 import { readRestaurantRoute, restaurantPath } from '../data/restaurantRoutes';
+import {
+  getExplicitPreviewReviewAggregates,
+  type VerifiedRestaurantReviewAggregate,
+} from '../utils/topRestaurants';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type {
   LocationItem,
@@ -230,6 +234,8 @@ interface KhabarContextType {
 
   // Restaurant Detail & Live Management
   restaurants: Restaurant[];
+  verifiedReviewAggregates: VerifiedRestaurantReviewAggregate[];
+  setVerifiedReviewAggregates: React.Dispatch<React.SetStateAction<VerifiedRestaurantReviewAggregate[]>>;
   activeRestaurant: Restaurant | null;
   restaurantRoute: ReturnType<typeof readRestaurantRoute>;
   openRestaurantDetail: (restaurantId: string) => void;
@@ -673,6 +679,9 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Restaurant Catalog
   const [restaurants, setRestaurants] = useState<Restaurant[]>(RESTAURANTS);
+  const [verifiedReviewAggregates, setVerifiedReviewAggregates] = useState<
+    VerifiedRestaurantReviewAggregate[]
+  >(() => getExplicitPreviewReviewAggregates());
   const [activeRestaurant, setActiveRestaurant] = useState<Restaurant | null>(RESTAURANTS[0]);
 
   // Catalog Database State (Supabase Phase 1)
@@ -2828,6 +2837,8 @@ export const KhabarProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         budgetFilter,
         setBudgetFilter,
         restaurants,
+        verifiedReviewAggregates,
+        setVerifiedReviewAggregates,
         activeRestaurant,
         restaurantRoute,
         openRestaurantDetail,

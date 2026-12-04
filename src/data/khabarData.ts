@@ -210,6 +210,7 @@ export interface Restaurant {
   isFeatured?: boolean;
   isPopular?: boolean;
   isOpen: boolean;
+  isPublished?: boolean;
   address: string;
   openingHours: string;
   aboutText: string;

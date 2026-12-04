@@ -254,6 +254,7 @@ export async function fetchKhabarCatalog(): Promise<FetchCatalogResult> {
       isFeatured: Boolean(rRow.is_featured),
       isPopular: Boolean(rRow.is_popular),
       isOpen: Boolean(rRow.is_open),
+      isPublished: rRow.is_published !== false,
       address: rRow.address || '',
       openingHours: rRow.opening_hours || '',
       aboutText: rRow.about_text || '',
